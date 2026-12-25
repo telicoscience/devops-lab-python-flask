@@ -24,7 +24,7 @@ Use a disposable Python 3.12 virtual environment from the repository root. This 
 python3.12 -m venv .venv
 . .venv/bin/activate
 python -m pip install -r requirements.txt pytest==8.3.4 mongomock==4.3.0 Flask-RESTful==0.3.10
-python -m pytest -q tests/test_application.py
+python -m pytest -q tests
 ```
 
 Compare two requests against a fresh mock database.
@@ -53,6 +53,14 @@ python -m pytest -q tests/test_application.py::TestApplication::test_get_user
 ```
 
 At [620cfb1](https://github.com/telicoscience/rest-api-flask/commit/620cfb19be4ed1a601335e9cf07bfc1b2709bbf5), all three tests passed together. The isolated lookup returned 400 instead of 200. The [test isolation task](https://github.com/telicoscience/rest-api-flask/issues/3) tracks a fix. See the [verification notes](docs_build-log.md#verification-notes) for environment limits.
+
+## Vercel entry point
+
+[vercel.json](vercel.json) routes requests to the module-level Flask app in [wsgi.py](wsgi.py). This integration runs separately from GitHub Actions. The public greeting at `GET /` can run without MongoDB and does not prove database readiness.
+
+Hosted record endpoints require `LAB_API_TOKEN` and a database configuration. Use the hosting platform's secret settings. Supply `MONGODB_URI` with a database name or set `MONGODB_USER`, `MONGODB_PASSWORD`, `MONGODB_HOST` and `MONGODB_DB` for Atlas. Never commit credentials. Redeploy after updating settings.
+
+Send `Authorization: Bearer <token>` from a trusted client. Missing service configuration returns 503. Once configured, missing or incorrect authorization returns 401. The shared lab token does not enforce per-record ownership. Use synthetic records only. Local mock tests require no token.
 
 ## HTTP contract
 
@@ -83,7 +91,7 @@ This diagram follows the checked-in configuration. A successful live deployment 
 
 - **Release trigger** — The workflow attempts deployment on pushes to main and manual dispatch. It does not call the [local test target](makefile). [Separate CI and deployment](https://github.com/telicoscience/rest-api-flask/issues/2).
 - **Runtime contract** — [wsgi.py](wsgi.py) listens on 5000. The ECS task maps 3000 and omits the database settings expected by [ProdConfig](config.py). [Align the configuration](https://github.com/telicoscience/rest-api-flask/issues/11).
-- **Local safety** — Debug mode, example administrator credentials and unauthenticated records make the current Compose stack suitable only for isolated development with synthetic data. Avoid exposing it to a network. [Protect records](https://github.com/telicoscience/rest-api-flask/issues/5).
+- **Local safety** — Example administrator credentials and unauthenticated local records make the current Compose stack suitable only for isolated development with synthetic data. Avoid exposing it to a network. [Protect records](https://github.com/telicoscience/rest-api-flask/issues/5).
 
 ## Engineering roadmap
 

@@ -22,6 +22,10 @@ Baseline [620cfb1](https://github.com/telicoscience/rest-api-flask/commit/620cfb
 
 The review used locally available Python packages from the course environment. A clean package installation, Docker build, real MongoDB integration, and AWS rollout still require independent verification.
 
+## Vercel startup fix
+
+The deployment for `a51bfdc` failed with `PYTHON_ENTRYPOINT_NOT_FOUND`. Both assignments to `app` were inside conditional branches. The updated module selects a configuration first and then assigns `app` at module level. The [regression tests](tests/test_entrypoint.py) cover discovery, startup without database settings and protected hosted routes with a mock database.
+
 ## Next evidence
 
 Attach the command, source revision, expected result and sanitized output to each [roadmap task](https://github.com/telicoscience/rest-api-flask/issues/1). Keep local simulations and live cloud runs clearly identified.

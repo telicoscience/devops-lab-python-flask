@@ -1,4 +1,6 @@
 import os
+from urllib.parse import quote_plus
+
 from mongomock import MongoClient
 
 
@@ -12,21 +14,25 @@ class DevConfig:
     }
 
 
+def hosted_database():
+    uri = os.getenv('MONGODB_URI')
+    if not uri:
+        user = os.getenv('MONGODB_USER')
+        password = os.getenv('MONGODB_PASSWORD')
+        host = os.getenv('MONGODB_HOST')
+        database = os.getenv('MONGODB_DB')
+        if not all((user, password, host, database)):
+            return None
+        uri = (f'mongodb+srv://{quote_plus(user)}:{quote_plus(password)}'
+               f'@{host}/{database}?retryWrites=true&w=majority')
+    return {'host': uri, 'serverSelectionTimeoutMS': 5000}
+
+
 class ProdConfig:
-
-    MONGODB_USER = os.getenv('MONGODB_USER')
-    MONGODB_PASSWORD = os.getenv('MONGODB_PASSWORD')
-    MONGODB_HOST = os.getenv('MONGODB_HOST')
-    MONGODB_DB = os.getenv('MONGODB_DB')
-
-    MONGODB_SETTINGS = {
-        'host': 'mongodb+srv://%s:%s@%s/%s?retryWrites=true&w=majority' % (
-          MONGODB_USER,
-          MONGODB_PASSWORD,
-          MONGODB_HOST,
-          MONGODB_DB
-        )
-    }
+    DEBUG = False
+    HOSTED = True
+    LAB_API_TOKEN = os.getenv('LAB_API_TOKEN')
+    MONGODB_SETTINGS = hosted_database()
 
 
 class MockConfig:

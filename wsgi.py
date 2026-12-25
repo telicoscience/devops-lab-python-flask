@@ -1,11 +1,14 @@
-from application import create_app
 import os
 
+from application import create_app
 
-if os.getenv("FLASK_ENV") == "development":
-    app = create_app('config.DevConfig')
-else:
-    app = create_app('config.ProdConfig')
 
-if __name__ == '__main__':
-    app.run(host='0.0.0.0', port=5000, debug=True)
+# Vercel discovers WSGI entry points by scanning module-level assignments.
+development = (os.getenv("FLASK_ENV") == "development"
+               and not os.getenv("VERCEL"))
+config = "config.DevConfig" if development else "config.ProdConfig"
+app = create_app(config)
+
+
+if __name__ == "__main__":
+    app.run(host="0.0.0.0", port=5000)
