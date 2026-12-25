@@ -1,25 +1,27 @@
-# Build log — rest-api-flask
+# Engineering log · Python DevOps Lab
 
-A short timeline of what was implemented, in order, to make it easier to recall details during reviews and interviews.
+[Project overview](README.md) · [Work tracker](https://github.com/telicoscience/rest-api-flask/issues/1)
 
-## Build timeline
-1) Repo created + SSH keys configured
-2) venv + pip setup + first Flask run
-3) Flask-RESTful added + reqparse for first POST
-4) Linting added (flake8)
-5) MongoEngine integration + basic CRUD
-6) CPF validation (check digits)
-7) Users listing + user-not-found handling
-8) Application Factory pattern + decoupled structure
-9) Dockerfile + Docker Compose adjustments
-10) Insomnia collections (local + production)
-11) Pytest added + fixtures + POST test
-12) MongoDB Atlas setup
-13) Deploy to Vercel + production environment config
-14) GitHub Actions pipeline + CI secrets configured
-15) PATCH route implemented
+## Evolution
 
-## Next steps
-- Write tests for PATCH route
-- Implement DELETE route
-- Add /health endpoint + DB check
+- **Flask and MongoEngine** — The application factory separates configuration from routes. The handlers create, list and retrieve records with CPF validation.
+- **Local packaging** — Docker and Compose put the API and MongoDB on the same development network. The source bind mount is useful during development but can hide packaging mistakes.
+- **Delivery experiments** — The [Vercel configuration](vercel.json) and Heroku and Vercel targets in the [makefile](makefile) reflect earlier deployment experiments. The current [Actions workflow](.github/workflows/main.yml) targets ECR and ECS Fargate.
+- **Contract review** — The earlier build log mentioned PATCH. The [current handlers](application/app.py) implement create and read operations only. See [issue #4](https://github.com/telicoscience/rest-api-flask/issues/4).
+
+## Verification notes
+
+Baseline [620cfb1](https://github.com/telicoscience/rest-api-flask/commit/620cfb19be4ed1a601335e9cf07bfc1b2709bbf5) · Python 3.12 · Flask 2.1.2 · pytest 8.3.4 · mongomock 4.3.0.
+
+| Check | Result |
+| --- | --- |
+| Full test module | 3 passed with deprecation warnings |
+| Lookup test in a fresh process | Failed with 400 instead of 200. The lookup fixture did not insert the user. |
+| Flask test client | Both the greeting and empty collection returned 200. |
+| Runtime review | Flask and Docker use port 5000. ECS declares 3000. |
+
+The review used locally available Python packages from the course environment. A clean package installation, Docker build, real MongoDB integration, and AWS rollout still require independent verification.
+
+## Next evidence
+
+Attach the command, source revision, expected result and sanitized output to each [roadmap task](https://github.com/telicoscience/rest-api-flask/issues/1). Keep local simulations and live cloud runs clearly identified.
