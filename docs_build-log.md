@@ -26,6 +26,8 @@ The review used locally available Python packages from the course environment. A
 
 The deployment for `a51bfdc` failed with `PYTHON_ENTRYPOINT_NOT_FOUND`. Both assignments to `app` were inside conditional branches. The updated module selects a configuration first and then assigns `app` at module level. The [regression tests](tests/test_entrypoint.py) cover discovery, startup without database settings and protected hosted routes with a mock database.
 
+The next build passed, but the production function returned HTTP 500 during a MongoDB SRV lookup. Hosted connections now resolve on authorized record requests. The regression test simulates a DNS failure and recovery, verifying that the greeting stays available while the data path returns 503. A live database round trip still needs separate verification.
+
 ## Next evidence
 
 Attach the command, source revision, expected result and sanitized output to each [roadmap task](https://github.com/telicoscience/rest-api-flask/issues/1). Keep local simulations and live cloud runs clearly identified.

@@ -44,3 +44,31 @@ def test_hosted_access():
         assert client.get('/users', headers=headers).status_code == 200
     finally:
         disconnect()
+
+
+def test_dns_failure_is_isolated_and_retryable(monkeypatch):
+    from config import MockConfig
+    from mongoengine import disconnect
+    from pymongo.errors import ConfigurationError
+    import application
+
+    class HostedMock(MockConfig):
+        HOSTED = True
+        LAB_API_TOKEN = 'test-only'
+
+    connect = application.create_connections
+
+    def offline(config):
+        raise ConfigurationError('SRV lookup failed')
+
+    monkeypatch.setattr(application, 'create_connections', offline)
+    client = create_app(HostedMock).test_client()
+    headers = {'Authorization': 'Bearer test-only'}
+    assert client.get('/').status_code == 200
+    assert client.get('/users', headers=headers).status_code == 503
+    assert client.get('/').status_code == 200
+    monkeypatch.setattr(application, 'create_connections', connect)
+    try:
+        assert client.get('/users', headers=headers).status_code == 200
+    finally:
+        disconnect()
