@@ -22,6 +22,8 @@ from wsgi import app
 assert not app.debug
 client = app.test_client()
 assert client.get('/').status_code == 200
+assert client.get('/health/live').status_code == 200
+assert client.get('/health/ready').status_code == 503
 assert client.get('/users').status_code == 503
 assert client.post('/user').status_code == 503
 '''], cwd=root, env=env, check=True, timeout=15)
@@ -37,7 +39,12 @@ def test_hosted_access():
 
     try:
         client = create_app(HostedMock).test_client()
+        assert client.get('/health/live').status_code == 200
+        assert client.get('/health/ready').status_code == 200
         assert client.get('/users').status_code == 401
+        assert client.get(
+            '/users', headers={'Authorization': 'Bearer wrong'}
+        ).status_code == 401
         assert client.get('/user/example').status_code == 401
         assert client.post('/user').status_code == 401
         headers = {'Authorization': 'Bearer test-only'}
@@ -59,16 +66,24 @@ def test_dns_failure_is_isolated_and_retryable(monkeypatch):
     connect = application.create_connections
 
     def offline(config):
-        raise ConfigurationError('SRV lookup failed')
+        raise ConfigurationError('SRV lookup failed for hidden.example.net')
 
     monkeypatch.setattr(application, 'create_connections', offline)
     client = create_app(HostedMock).test_client()
     headers = {'Authorization': 'Bearer test-only'}
     assert client.get('/').status_code == 200
+    assert client.get('/health/live').status_code == 200
+
+    ready_down = client.get('/health/ready')
+    assert ready_down.status_code == 503
+    assert ready_down.json == {'status': 'unavailable'}
+    assert b'hidden.example.net' not in ready_down.data
+
     assert client.get('/users', headers=headers).status_code == 503
     assert client.get('/').status_code == 200
     monkeypatch.setattr(application, 'create_connections', connect)
     try:
+        assert client.get('/health/ready').status_code == 200
         assert client.get('/users', headers=headers).status_code == 200
     finally:
         disconnect()
