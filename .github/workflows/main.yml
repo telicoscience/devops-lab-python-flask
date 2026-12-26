@@ -1,8 +1,6 @@
 name: Deploy to ECS (Fargate)
 
 on:
-  push:
-    branches: [ "main" ]  # ajuste se necessário
   workflow_dispatch:
 
 env:
@@ -15,6 +13,7 @@ env:
 jobs:
   deploy:
     runs-on: ubuntu-latest
+    environment: Production
     permissions:
       id-token: write   # necessário pro OIDC
       contents: read
