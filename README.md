@@ -32,7 +32,23 @@ curl -i "$BASE_URL/"
 
 Expected: `HTTP 200` with `"Olá mundo"`. This proves Vercel routing and Flask startup even when MongoDB is unreachable, but it does **not** prove database readiness.
 
-### 2. Protected records without authorization
+### 2. Public liveness probe (process-only)
+
+```bash
+curl -i "$BASE_URL/health/live"
+```
+
+Expected: `HTTP 200` with `{"status": "ok"}`. This is a process-only check confirming the Flask app responds even if MongoDB is unreachable.
+
+### 3. Public readiness probe (real MongoDB ping)
+
+```bash
+curl -i "$BASE_URL/health/ready"
+```
+
+Expected: `HTTP 200` with `{"status": "ready"}`, proving a real MongoDB Atlas ping succeeded without exposing personal data, or `HTTP 503` with `{"status": "unavailable"}` when the database is unreachable or unconfigured.
+
+### 4. Protected records without authorization
 
 ```bash
 curl -i "$BASE_URL/users"
@@ -40,7 +56,7 @@ curl -i "$BASE_URL/users"
 
 Expected: `HTTP 401` (`{"message": "Unauthorized"}`) when `LAB_API_TOKEN` and MongoDB settings are configured in Vercel Production, or `HTTP 503` (`{"message": "Record API is not configured."}`) when hosted credentials are not yet configured.
 
-### 3. Invalid bearer token
+### 5. Invalid bearer token
 
 ```bash
 curl -i -H "Authorization: Bearer invalid-token" "$BASE_URL/users"
@@ -48,7 +64,7 @@ curl -i -H "Authorization: Bearer invalid-token" "$BASE_URL/users"
 
 Expected: `HTTP 401` when configured (or `503` if unconfigured). No records are exposed.
 
-### 4. Authorized check (maintainers with `LAB_API_TOKEN`)
+### 6. Authorized check (maintainers with `LAB_API_TOKEN`)
 
 ```bash
 curl -i -H "Authorization: Bearer $LAB_API_TOKEN" "$BASE_URL/users"
@@ -113,8 +129,10 @@ The [resource handlers](application/app.py) work with a [user document](applicat
 | `POST /user` | Creates a record from `first_name`, `last_name`, `cpf`, `email` and `birth_date`. Returns 200 on creation and 400 for an invalid or duplicate CPF. |
 | `GET /users` | Returns an array of records. |
 | `GET /user/<cpf>` | Returns an array with the matching record or 400 if missing. |
+| `GET /health/live` | Returns `200 {"status": "ok"}`. Process-only liveness check. |
+| `GET /health/ready` | Returns `200 {"status": "ready"}` or `503 {"status": "unavailable"}`. Bounded MongoDB ping without internal details. |
 
-The shared resource also registers two unintended method and path combinations. [Issue #4](https://github.com/telicoscience/devops-lab-python-flask/issues/4) covers those edge cases. PATCH, DELETE and a dedicated health endpoint are absent from this revision.
+The shared resource also registers two unintended method and path combinations. [Issue #4](https://github.com/telicoscience/devops-lab-python-flask/issues/4) covers those edge cases. PATCH and DELETE are absent from this revision.
 
 ## Delivery path
 
