@@ -5,7 +5,7 @@ from flask import Flask, request
 from flask_mongoengine.connection import create_connections
 from flask_mongoengine.json import override_json_encoder
 from flask_restful import Api
-from mongoengine.connection import ConnectionFailure
+from mongoengine.connection import ConnectionFailure, get_connection
 from pymongo.errors import PyMongoError
 
 from .app import User, Users, OlaMundo
@@ -15,6 +15,7 @@ from .db import init_db
 def create_app(config):
     app = Flask(__name__)
     app.config.from_object(config)
+    app.debug = bool(app.config.get("DEBUG", False))
     api = Api(app)
     hosted = app.config.get("HOSTED", False)
     configured = bool(app.config.get("MONGODB_SETTINGS"))
@@ -23,6 +24,17 @@ def create_app(config):
         override_json_encoder(app)
     else:
         init_db(app)
+
+    def ping_database():
+        if hosted:
+            if not configured:
+                raise ConnectionFailure("Database is not configured.")
+            with connection_lock:
+                if 'lab_db' not in app.extensions:
+                    app.extensions['lab_db'] = create_connections(app.config)
+            app.extensions['lab_db'].admin.command('ping')
+        else:
+            get_connection().admin.command('ping')
 
     @app.before_request
     def protect_hosted_records():
@@ -38,13 +50,24 @@ def create_app(config):
         # SRV resolution can fail before a client even exists. Only resolve
         # after authorization, and allow a later request to retry setup.
         try:
-            with connection_lock:
-                if 'lab_db' not in app.extensions:
-                    app.extensions['lab_db'] = create_connections(app.config)
-            app.extensions['lab_db'].admin.command('ping')
+            ping_database()
         except (PyMongoError, ConnectionFailure, ValueError) as exc:
             app.logger.warning('MongoDB unavailable (%s)', type(exc).__name__)
             return {"message": "Database unavailable."}, 503
+
+    @app.route('/health/live', methods=['GET'])
+    def health_live():
+        return {"status": "ok"}, 200
+
+    @app.route('/health/ready', methods=['GET'])
+    def health_ready():
+        try:
+            ping_database()
+        except (PyMongoError, ConnectionFailure, ValueError) as exc:
+            app.logger.warning('Readiness check failed (%s)',
+                               type(exc).__name__)
+            return {"status": "unavailable"}, 503
+        return {"status": "ready"}, 200
 
     api.add_resource(Users, '/users')
     api.add_resource(OlaMundo, '/')
