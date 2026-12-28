@@ -1,7 +1,7 @@
 import re
 from datetime import date
 
-from flask import jsonify, request
+from flask import g, jsonify, request
 from flask_restful import Resource
 from mongoengine import NotUniqueError, ValidationError
 
@@ -24,20 +24,10 @@ def validate_cpf(cpf):
     return True
 
 
-def serialize(user):
-    return {
-        "_id": {"$oid": str(user.id)},
-        "first_name": user.first_name,
-        "last_name": user.last_name,
-        "email": user.email,
-        "cpf": user.cpf,
-        "birth_date": {"$date": user.birth_date.isoformat() + "Z"},
-    }
-
-
 class Users(Resource):
     def get(self):
-        return jsonify([serialize(user) for user in UserModel.objects()])
+        records = UserModel.objects(owner=g.owner).only("public_id")
+        return jsonify([{"id": user.public_id} for user in records])
 
 
 class OlaMundo(Resource):
@@ -58,19 +48,21 @@ class CreateUser(Resource):
             birthday = date.fromisoformat(data["birth_date"])
             if birthday.isoformat() != data["birth_date"]:
                 raise ValueError
-            user = UserModel(**data).save()
+            user = UserModel(owner=g.owner, **data).save()
         except (ValidationError, ValueError):
             return {"message": "Invalid record fields."}, 400
         except NotUniqueError:
             return {"message": "CPF already exists in database!"}, 409
-        return {"id": str(user.id), "message": "User created."}, 201
+        return {"id": user.public_id}, 201
 
 
 class LookupUser(Resource):
-    def get(self, cpf):
-        if not validate_cpf(cpf):
-            return {"message": "CPF is invalid!"}, 400
-        user = UserModel.objects(cpf=cpf).first()
-        if user is None:
-            return {"message": "User does not exist in database!"}, 404
-        return jsonify([serialize(user)])
+    def get(self):
+        key = request.headers.get("X-Record-ID", "")
+        if not re.fullmatch("[0-9a-f]{32}", key):
+            return {"message": "Invalid record ID."}, 400
+        record = UserModel.objects(
+            owner=g.owner, public_id=key).only("public_id").first()
+        if record is None:
+            return {"message": "Record not found."}, 404
+        return jsonify({"id": record.public_id})

@@ -2,16 +2,6 @@ import os
 from urllib.parse import quote_plus
 
 
-class DevConfig:
-
-    MONGODB_SETTINGS = {
-        'db': os.getenv('MONGODB_DB'),
-        'host': os.getenv('MONGODB_HOST'),
-        'username': os.getenv('MONGODB_USERNAME'),
-        'password': os.getenv('MONGODB_PASSWORD')
-    }
-
-
 def hosted_database():
     uri = os.getenv('MONGODB_URI')
     if not uri:
@@ -30,7 +20,9 @@ class ProdConfig:
     DEBUG = False
     HOSTED = True
     LAB_API_TOKEN = os.getenv('LAB_API_TOKEN')
+    LAB_SECONDARY_TOKEN = os.getenv("LAB_SECONDARY_TOKEN")
     MONGODB_SETTINGS = hosted_database()
+    REQUIRE_RECORDS = os.getenv("PULSEOPS_REQUIRE_RECORDS") == "1"
 
 
 class PreviewConfig:

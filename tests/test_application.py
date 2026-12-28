@@ -23,12 +23,24 @@ class TestApplication:
         created = client.post('/user', json=record)
         assert created.status_code == 201
         uid = created.json["id"]
-        assert re.fullmatch("[a-f0-9]{24}", uid)
-        found = client.get('/user/' + record["cpf"])
+        assert re.fullmatch("[a-f0-9]{32}", uid)
+        found = client.get('/user/lookup', headers={"X-Record-ID": uid})
         assert found.status_code == 200
-        expected = dict(record, _id={"$oid": uid},
-                        birth_date={"$date": "2000-02-29T00:00:00Z"})
-        assert found.json == [expected] == client.get('/users').json
+        assert found.json == {"id": uid}
+        assert client.get('/users').json == [found.json]
+        assert "no-store" in found.headers["Cache-Control"]
+
+    def test_owner_isolation(self, client, record, caplog):
+        key = client.post('/user', json=record).json["id"]
+        other = {"Authorization": "Bearer test-second", "X-Record-ID": key}
+        assert client.get('/users', headers=other).json == []
+        denied = client.get('/user/lookup', headers=other)
+        assert denied.status_code == 404
+        second = client.post('/user', json=record, headers=other)
+        assert second.status_code == 201
+        assert len(client.get('/users').json) == 1
+        for private in [key, *record.values(), "test-only", "test-second"]:
+            assert private not in denied.get_data(as_text=True) + caplog.text
 
     def test_duplicate(self, client, record):
         assert client.post('/user', json=record).status_code == 201
@@ -36,8 +48,9 @@ class TestApplication:
         assert len(client.get('/users').json) == 1
 
     def test_missing(self, client, record):
-        assert client.get('/user/' + record["cpf"]).status_code == 404
-        assert client.get('/user/invalid').status_code == 400
+        headers = {"X-Record-ID": "0" * 32}
+        assert client.get('/user/lookup', headers=headers).status_code == 404
+        assert client.get('/user/lookup').status_code == 400
 
     @pytest.mark.parametrize("changes", [
         {"first_name": " "}, {"last_name": None}, {"email": "invalid"},
@@ -62,9 +75,9 @@ class TestApplication:
         assert rules == {
             "/": {"GET"}, "/health/live": {"GET"}, "/health/ready": {"GET"},
             "/users": {"GET"}, "/user": {"POST"},
-            "/user/<string:cpf>": {"GET"},
+            "/user/lookup": {"GET"},
         }
-        path = '/user/' + record["cpf"]
+        path = '/user/lookup'
         for method, url in [('GET', '/user'), ('POST', path), ('PATCH', path),
                             ('DELETE', path), ('POST', '/users')]:
             assert client.open(url, method=method).status_code == 405

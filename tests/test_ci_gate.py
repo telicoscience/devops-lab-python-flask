@@ -1,2 +1,30 @@
+import pytest
+import yaml
+
+from application import create_app
+from conftest import MockConfig
+
+
 def test_release_requires_green_ci():
-    assert False, "Controlled failure for issue #8, never merge this revision"
+    with open(".github/workflows/ci.yml") as stream:
+        jobs = yaml.load(stream, Loader=yaml.BaseLoader)["jobs"]
+    assert jobs["integration"]["needs"] == "test"
+    assert "scripts/integration.sh" in str(jobs["integration"])
+
+
+def test_duplicate_owner_tokens_rejected():
+    class BadConfig(MockConfig):
+        LAB_SECONDARY_TOKEN = MockConfig.LAB_API_TOKEN
+
+    with pytest.raises(ValueError, match="Separate owner"):
+        create_app(BadConfig)
+
+
+def test_strict_startup():
+    class BadConfig(MockConfig):
+        REQUIRE_RECORDS = True
+        LAB_API_TOKEN = None
+        LAB_SECONDARY_TOKEN = None
+
+    with pytest.raises(ValueError, match="Missing record"):
+        create_app(BadConfig)
