@@ -15,7 +15,8 @@ def test_vercel_entrypoint():
                        for target in node.targets) for node in module.body)
 
     env = {k: v for k, v in os.environ.items()
-           if not k.startswith('MONGODB_') and k != 'LAB_API_TOKEN'}
+           if not k.startswith('MONGODB_') and not k.startswith('LAB_')}
+    env.pop('PULSEOPS_REQUIRE_RECORDS', None)
     env.update(VERCEL='1', FLASK_ENV='development')
     subprocess.run([sys.executable, '-c', '''
 from wsgi import app
@@ -45,7 +46,7 @@ def test_hosted_access():
         assert client.get(
             '/users', headers={'Authorization': 'Bearer wrong'}
         ).status_code == 401
-        assert client.get('/user/example').status_code == 401
+        assert client.get('/user/lookup').status_code == 401
         assert client.post('/user').status_code == 401
         headers = {'Authorization': 'Bearer test-only'}
         assert client.get('/users', headers=headers).status_code == 200
@@ -113,6 +114,6 @@ def test_hosted_record_methods():
     client = create_app(Hosted).test_client()
     headers = {'Authorization': 'Bearer test-only'}
     assert client.get('/user', headers=headers).status_code == 405
-    assert client.post('/user/example', headers=headers).status_code == 405
-    assert client.get('/user/example', headers=headers).status_code == 400
-    assert client.get('/user/example').status_code == 401
+    assert client.post('/user/lookup', headers=headers).status_code == 405
+    assert client.get('/user/lookup', headers=headers).status_code == 400
+    assert client.get('/user/lookup').status_code == 401

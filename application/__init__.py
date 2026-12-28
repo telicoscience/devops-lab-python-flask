@@ -1,7 +1,8 @@
 from hmac import compare_digest
 from threading import Lock
+from urllib.parse import urlsplit
 
-from flask import Flask, request
+from flask import Flask, g, request
 from flask_restful import Api
 from mongoengine.connection import ConnectionFailure, get_connection
 from pymongo.errors import PyMongoError
@@ -13,10 +14,28 @@ from .db import create_connections
 def create_app(config):
     app = Flask(__name__)
     app.config.from_object(config)
-    app.debug = bool(app.config.get("DEBUG", False))
+    app.debug = False
+    app.config["MAX_CONTENT_LENGTH"] = 16 * 1024
+    tokens = {owner: app.config.get(key) for owner, key in (
+        ("primary", "LAB_API_TOKEN"), ("secondary", "LAB_SECONDARY_TOKEN"))}
+    if tokens["secondary"] and (not tokens["primary"] or
+                                tokens["primary"] == tokens["secondary"]):
+        raise ValueError("Separate owner credentials are required")
+    if any(t and (not t.isascii() or any(c.isspace() for c in t))
+           for t in tokens.values()):
+        raise ValueError("Invalid owner credential format")
     api = Api(app)
     hosted = app.config.get("HOSTED", False)
     configured = bool(app.config.get("MONGODB_SETTINGS"))
+    if app.config.get("REQUIRE_RECORDS") and (
+            not configured or not tokens["primary"]):
+        raise ValueError("Missing record service configuration")
+    if app.config.get("REQUIRE_RECORDS"):
+        uri = urlsplit(app.config["MONGODB_SETTINGS"].get("host", ""))
+        if (uri.scheme not in {"mongodb", "mongodb+srv"} or not uri.hostname
+                or not uri.path.strip("/") or not uri.username
+                or not uri.password):
+            raise ValueError("Invalid record database configuration")
     connection_lock = Lock()
     if not hosted:
         create_connections(app.config)
@@ -33,14 +52,17 @@ def create_app(config):
             get_connection().admin.command('ping')
 
     @app.before_request
-    def protect_hosted_records():
-        if not hosted or request.endpoint not in {"user", "users", "lookup"}:
+    def protect_records():
+        if request.endpoint not in {"user", "users", "lookup"}:
             return
-        token = app.config.get("LAB_API_TOKEN")
-        if not configured or not token:
+        if not configured or not tokens["primary"]:
             return {"message": "Record API is not configured."}, 503
         supplied = request.headers.get("Authorization", "")
-        if not compare_digest(supplied.encode(), f"Bearer {token}".encode()):
+        g.owner = next((owner for owner, token in tokens.items()
+                        if token and compare_digest(
+                            supplied.encode(), f"Bearer {token}".encode())),
+                       None)
+        if g.owner is None:
             return {"message": "Unauthorized"}, 401
 
         # SRV resolution can fail before a client even exists. Only resolve
@@ -50,6 +72,12 @@ def create_app(config):
         except (PyMongoError, ConnectionFailure, ValueError) as exc:
             app.logger.warning('MongoDB unavailable (%s)', type(exc).__name__)
             return {"message": "Database unavailable."}, 503
+
+    @app.after_request
+    def prevent_record_caching(response):
+        if request.endpoint in {"user", "users", "lookup"}:
+            response.headers["Cache-Control"] = "private, no-store"
+        return response
 
     @app.route('/health/live', methods=['GET'])
     def health_live():
@@ -68,6 +96,6 @@ def create_app(config):
     api.add_resource(Users, '/users')
     api.add_resource(OlaMundo, '/')
     api.add_resource(CreateUser, "/user", endpoint="user")
-    api.add_resource(LookupUser, "/user/<string:cpf>", endpoint="lookup")
+    api.add_resource(LookupUser, "/user/lookup", endpoint="lookup")
 
     return app

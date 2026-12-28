@@ -24,6 +24,33 @@ jobs:
         run: python -c "from wsgi import app; assert app.test_client().get('/health/live').status_code == 200"
       - run: python -m pip install -r requirements-dev.txt
       - run: python -m pip check
-      - run: make test
+      - name: Lint and test
+        run: |
+          set -o pipefail
+          make test | tee "$RUNNER_TEMP/test-output.txt"
       - run: python -m pytest -q tests --reverse
       - run: python -m pytest -q tests/test_application.py::TestApplication::test_get_user
+      - name: Record sanitized check summary
+        if: always()
+        run: |
+          echo "Revision ${{ github.sha }}" > checks.txt
+          echo "Python checks ${{ job.status }}" >> checks.txt
+          grep -Eo "[0-9]+ (passed|failed|skipped|errors?)" "$RUNNER_TEMP/test-output.txt" >> checks.txt || true
+          cat checks.txt >> "$GITHUB_STEP_SUMMARY"
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: sanitized-checks
+          path: checks.txt
+          retention-days: 7
+
+  integration:
+    needs: test
+    runs-on: ubuntu-latest
+    timeout-minutes: 12
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - name: Verify standalone image and MongoDB persistence
+        run: bash scripts/integration.sh

@@ -7,6 +7,8 @@ from application import create_app
 
 class MockConfig:
     TESTING = True
+    LAB_API_TOKEN = "test-only"
+    LAB_SECONDARY_TOKEN = "test-second"
     MONGODB_SETTINGS = {
         "db": "pulseops_test",
         "mongo_client_class": MongoClient,
@@ -23,7 +25,9 @@ def isolated_database():
 
 @pytest.fixture
 def client():
-    return create_app(MockConfig).test_client()
+    session = create_app(MockConfig).test_client()
+    session.environ_base["HTTP_AUTHORIZATION"] = "Bearer test-only"
+    return session
 
 
 def pytest_addoption(parser):

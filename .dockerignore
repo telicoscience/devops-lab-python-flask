@@ -1,0 +1,6 @@
+**
+!requirements.txt
+!application/
+!application/*.py
+!config.py
+!wsgi.py
