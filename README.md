@@ -1,8 +1,36 @@
-# Python DevOps Lab · Flask, Vercel & AWS Fargate
+# PulseOps · HTTP service monitoring
 
-**Can a service return HTTP 200 and still be unable to serve its users?** Yes. In this lab, the greeting comes from Flask alone. A user lookup also needs MongoDB. That difference is the starting point for testing the application, inspecting its container and deciding whether a release is ready.
+**Which service failed, when did it recover, and was the monitor collecting data the whole time?** PulseOps is a project to answer those questions for small teams. It builds on the Python DevOps Lab in this repository.
 
-[Test in production](#test-the-live-vercel-deployment) · [Run the local demo](#local-demo) · [Review the delivery path](#delivery-path) · [Read the engineering log](docs_build-log.md) · [Follow the roadmap](https://github.com/telicoscience/devops-lab-python-flask/issues/1)
+**Available today** — The Flask API runs on Vercel. Open either public check without a token.
+
+| Check | What a successful response tells you |
+| --- | --- |
+| [Process health](https://rest-api-flask-psi.vercel.app/health/live) | Flask handled the request. The check works independently of MongoDB. |
+| [Database readiness](https://rest-api-flask-psi.vercel.app/health/ready) | MongoDB answered a ping. Verifying write access and persistence requires a separate test. |
+
+[Eight-sprint roadmap](docs/roadmap.md) · [Architecture decisions](docs/adr/0001-pulseops.md) · [Local demo](#local-demo) · [Engineering log](docs_build-log.md) · [Issue tracker](https://github.com/telicoscience/devops-lab-python-flask/issues/1)
+
+## Planned monitoring workflow
+
+An operator selects an approved service. A separate worker checks it on a schedule and records each observation. The public status page will show latency, availability, collection coverage and incident history. A synthetic replay will let visitors explore an outage without changing a live service.
+
+For example, if a worker misses five checks, the dashboard should show a gap. If the worker runs and observes three consecutive failures, it should open an incident. That distinction keeps missing data from looking like a service outage.
+
+```mermaid
+flowchart TD
+    A[Operator] --> B[Flask API]
+    B --> C[(MongoDB)]
+    D[Scheduled worker] --> E[Approved HTTP targets]
+    D -->|Checks and incidents| C
+    C --> F[Public status projection]
+    F --> G[Read-only dashboard]
+    H[Synthetic fixture] --> I[Browser replay]
+```
+
+The MVP target is Sprint 4. The routes below describe the current lab API. The worker, dashboard, alerts and replay are planned.
+
+## Current Python DevOps Lab
 
 | Application | Data | Quality | Delivery configuration |
 | --- | --- | --- | --- |
@@ -18,7 +46,7 @@
 
 ## Test the live Vercel deployment
 
-Production is hosted at `https://rest-api-flask-psi.vercel.app/`. Because database connections are deferred until an authorized record request arrives, new users can verify routing, access control and failure isolation directly with `curl`.
+The [Vercel deployment](https://rest-api-flask-psi.vercel.app/) serves the public probes below. Readiness and authorized record requests can initiate database connections.
 
 ```bash
 BASE_URL="https://rest-api-flask-psi.vercel.app"
@@ -154,12 +182,6 @@ This diagram follows the checked-in configuration. A successful live deployment 
 
 ## Engineering roadmap
 
-| Stage | Demonstration to produce |
-| --- | --- |
-| [Python quality](https://github.com/telicoscience/devops-lab-python-flask/issues/3) | Run each test on its own and enforce the API contract. |
-| [Containers](https://github.com/telicoscience/devops-lab-python-flask/issues/6) | Boot a standalone image and verify persistence with a real database. |
-| [CI and readiness](https://github.com/telicoscience/devops-lab-python-flask/issues/8) | Reject a broken change and observe database loss without killing the API. |
-| [Delivery](https://github.com/telicoscience/devops-lab-python-flask/issues/10) | Trace a scanned image digest to a validated ECS task definition. |
-| [Operations](https://github.com/telicoscience/devops-lab-python-flask/issues/13) | Detect a failed release, roll back and publish measured recovery times. |
+Start with [release isolation](https://github.com/telicoscience/devops-lab-python-flask/issues/2) and [independent tests](https://github.com/telicoscience/devops-lab-python-flask/issues/3). The [roadmap](docs/roadmap.md) maps each sprint to its issues and acceptance criteria. The [architecture decision record](docs/adr/0001-pulseops.md) explains the proposed deployment boundaries, access policy and incident rules.
 
-[All tasks and acceptance criteria](https://github.com/telicoscience/devops-lab-python-flask/issues/1) · [Separate Kubernetes lab](https://github.com/telicoscience/devops-labs-docker-k8s) · [Télico Oliveira](https://github.com/telicoscience)
+[Separate Kubernetes lab](https://github.com/telicoscience/devops-labs-docker-k8s) · [Télico Oliveira](https://github.com/telicoscience)
