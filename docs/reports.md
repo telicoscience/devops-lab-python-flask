@@ -1,0 +1,11 @@
+# Incident replay and reporting · retention policy v1
+
+Use the operator session or reader token from [ADR 2](adr/0002-monitor-storage.md). GET /api/v1/monitors/{id}/summary, /checks and /incidents accept period=24h (default) or 7d, and an optional ISO 8601 end with UTC offset. The interval includes its start and excludes its end. Reuse the returned end and before on subsequent pages. Each list returns at most 50 newest records by scheduled time or detection time. Health and freshness describe the present even when requesting a historical ratio.
+
+Count scheduled instants inside active segments. A missed collection lowers coverage. Divide successful responses by observations and observations by expected windows separately. Zero denominator returns null. Sort successful durations and take the one-based ceiling of 0.95 times their count. No successful samples means null p95. Stale means older than two intervals plus the timeout.
+
+The worker stages one check before advancing the incident checkpoint in scheduled order. A pending projection survives a crash. Failed attempts cannot overwrite a newer incident. A partial unique index allows one unresolved incident per monitor. Closed duration starts at the first failure. Pauses and gaps break streaks. Only newer scheduled times can change the checkpoint, so late replay cannot move health backwards. The collector never backfills skipped slots. For a pre-upgrade monitor, creation and current interval are the fallback baseline. Historical edits before segment tracking cannot be reconstructed.
+
+Run `python -m pytest -q tests/test_incidents.py` to replay the reference sequence, projection crash and missing windows. Stop workers before rollback. Keep checks, monitor schedules, progress and incidents. Reconcile by replaying checks in a clean isolated database before replacing any damaged projections.
+
+No TTL on observations, incidents or summaries. A synthetic successful BSON check with a 32-character ID and ObjectId measured 192 bytes. Budgeting another 100 bytes for indexes (estimate), 20 monitors × 1,440 samples/day × 30 days × 292 bytes is about 241 MiB before overhead, replicas, incidents or other collections. At 30 seconds this doubles. Measure actual storage and totalIndexSize on disposable MongoDB before choosing retention. Preserve incident history and rollups before pruning raw checks.

@@ -105,3 +105,15 @@ def test_paging_and_validation(browser, monkeypatch):
     path = M + "/" + browser.get(M).json[0]["id"]
     r = browser.patch(path, headers=h, json={"name": "New", "version": 1})
     assert r.json["name"] == "New"
+
+
+def test_history_access(browser):
+    created = browser.post(M, json=DATA, headers=login(browser))
+    path = M + "/" + created.json["id"] + "/"
+    for kind in ("checks", "summary", "incidents"):
+        r = browser.get(path+kind+"?period=7d", headers=READ)
+        assert r.status_code == 200
+        r = browser.get(path+kind+"?period=x", headers=READ)
+        assert r.status_code == 400
+    client = create_app(Config).test_client()
+    assert client.get(path+"checks").status_code == 401
