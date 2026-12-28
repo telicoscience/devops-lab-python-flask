@@ -13,7 +13,8 @@ def hosted_database():
             return None
         uri = (f'mongodb+srv://{quote_plus(user)}:{quote_plus(password)}'
                f'@{host}/{database}?retryWrites=true&w=majority')
-    return {'host': uri, 'serverSelectionTimeoutMS': 5000}
+    return {'host': uri, 'serverSelectionTimeoutMS': 2500,
+            'connectTimeoutMS': 2000, 'timeoutMS': 3000}
 
 
 class ProdConfig:

@@ -33,7 +33,7 @@ services:
       mongodb:
         condition: service_healthy
     healthcheck:
-      test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://127.0.0.1:5000/health/ready', timeout=6).close()"]
+      test: ["CMD", "python", "-c", "import urllib.request as u; [u.urlopen('http://127.0.0.1:5000/health/' + path, timeout=5).close() for path in ('live', 'ready')]"]
       interval: 5s
       timeout: 8s
       retries: 12

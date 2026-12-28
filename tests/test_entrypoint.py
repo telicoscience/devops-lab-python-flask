@@ -117,3 +117,23 @@ def test_hosted_record_methods():
     assert client.post('/user/lookup', headers=headers).status_code == 405
     assert client.get('/user/lookup', headers=headers).status_code == 400
     assert client.get('/user/lookup').status_code == 401
+
+
+def test_probe_contract_during_loss(client, monkeypatch):
+    import application
+    from pymongo.errors import ServerSelectionTimeoutError
+
+    original = application.get_connection
+
+    def unavailable():
+        raise ServerSelectionTimeoutError("sensitive.example.test")
+
+    for connection, code, status in [(original, 200, "ready"),
+                                     (unavailable, 503, "unavailable"),
+                                     (original, 200, "ready")]:
+        monkeypatch.setattr(application, "get_connection", connection)
+        live = client.get("/health/live")
+        assert live.status_code == 200 and live.json == {"status": "ok"}
+        ready = client.get("/health/ready")
+        assert ready.status_code == code and ready.json == {"status": status}
+        assert live.cache_control.no_store and ready.cache_control.no_store
