@@ -40,6 +40,8 @@ compose exec -T mongodb mongosh --quiet --eval '
   catch (e) { if (e.code === 18) { print("auth rejected"); quit(0); } throw e; }
   quit(1)'
 API_PORT=$(compose port api 5000 | cut -d: -f2)
+curl -fsS "http://127.0.0.1:$API_PORT/status" | grep -q 'No public services yet'
+curl -fsS "http://127.0.0.1:$API_PORT/api/v1/public/status" | python -c 'import json,sys; assert json.load(sys.stdin)["services"] == []'
 python scripts/smoke.py write "$scratch/id"
 compose exec -T api python -c 'from wsgi import app; from application.monitors import migrate; from application.db import create_connections; from mongoengine.connection import get_db; create_connections(app.config); db=get_db(); migrate(db); migrate(db)'
 started=$(docker inspect -f "{{.State.StartedAt}}" "$container")

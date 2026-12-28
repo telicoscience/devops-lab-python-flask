@@ -1,7 +1,7 @@
 import re
 from datetime import date
 
-from flask import g, jsonify, request
+from flask import g, jsonify, render_template, request, make_response
 from flask_restful import Resource
 from mongoengine import NotUniqueError, ValidationError
 
@@ -32,6 +32,10 @@ class Users(Resource):
 
 class OlaMundo(Resource):
     def get(self):
+        accepts = request.accept_mimetypes
+        types = ["application/json", "text/html"]
+        if accepts.best_match(types) == "text/html":
+            return make_response(render_template("home.html"))
         return 'Olá mundo'
 
 

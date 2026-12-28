@@ -5,6 +5,13 @@ security:
   - session: []
   - reader: []
 paths:
+  /public/status:
+    get:
+      summary: Public 24-hour snapshots of opted-in services
+      security: []
+      responses:
+        '200': {description: 'UTC snapshot with aliases, health, ratios, recent latency and incidents'}
+        '503': {description: Status temporarily unavailable}
   /session:
     post:
       summary: Create a 30-minute operator session

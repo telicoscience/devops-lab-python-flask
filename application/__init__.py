@@ -10,6 +10,7 @@ from pymongo.errors import PyMongoError
 from .app import CreateUser, LookupUser, Users, OlaMundo
 from .db import create_connections
 from .monitors import register
+from . import public
 from .telemetry import setup
 
 
@@ -78,6 +79,9 @@ def create_app(config):
 
     @app.after_request
     def prevent_record_caching(response):
+        if request.path == "/":
+            response.vary.add("Accept")
+            response.headers["Cache-Control"] = "no-store"
         if request.endpoint in {"user", "users", "lookup",
                                 "health_live", "health_ready"}:
             response.headers["Cache-Control"] = "private, no-store"
@@ -102,4 +106,5 @@ def create_app(config):
     api.add_resource(LookupUser, "/user/lookup", endpoint="lookup")
 
     register(app, ping_database)
+    public.register(app, ping_database)
     return app

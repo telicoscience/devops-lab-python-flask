@@ -4,3 +4,5 @@
 !application/*.py
 !config.py
 !wsgi.py
+!application/templates/
+!application/templates/*.html

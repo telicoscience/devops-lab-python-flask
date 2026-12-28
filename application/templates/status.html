@@ -1,0 +1,51 @@
+<!doctype html>
+<html lang="en"><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Service status · PulseOps</title>
+<style>
+*{box-sizing:border-box}body{margin:0;color:#15354a;background:#eef4f6;font:1rem/1.55 system-ui,sans-serif}
+main,nav{max-width:62rem;padding:1rem;margin:auto}header{background:#112e43;color:white}
+nav{display:flex;flex-wrap:wrap;gap:1.2rem}a{color:#00615a}nav a{color:#aff7e9}a:focus,summary:focus{outline:3px solid #da7500;outline-offset:4px}
+article{border:1px solid #cbdadd;background:white;padding:clamp(.9rem,3vw,2rem);margin:1.4rem 0;border-radius:1rem;overflow-wrap:anywhere}
+h1,h2,h3{line-height:1.2}h2{margin-top:0}h3{margin:1.6rem 0 .6rem}
+dl{display:flex;flex-wrap:wrap;gap:.6rem}dl div{background:#eff7f7;padding:.9rem;flex:1 1 12rem}
+dd{margin:0;font-weight:650;font-size:1.25rem}summary{cursor:pointer;color:#005f59;font-weight:bold}
+table{width:100%;text-align:left;border-collapse:collapse;font-variant-numeric:tabular-nums}
+td,th{padding:.55rem .25rem;border-bottom:1px solid #ccd9de}caption{text-align:left;margin:.6rem 0}
+.chart{display:flex;align-items:end;height:7rem;gap:1%;border-bottom:1px solid #72949a;margin:.8rem 0}
+.bar{background:#087a73;flex:1;max-width:3.4rem;min-height:3px}.failed{background:#b24421}
+.note{padding:.7rem 1rem;border-left:4px solid #b24421;background:#fff3e7;color:#702e16}
+</style>
+<header><nav aria-label="Status navigation"><strong>PulseOps</strong><a href="/status">Refresh</a><a href="/api/v1/public/status">JSON</a></nav></header>
+<main><h1>Service status</h1>
+<p>Last 24 hours · Snapshot {{ as_of }} · All times UTC</p>
+{% if unavailable %}<p class="note" role="alert">Could not load status. <a href="/status">Try again</a></p>
+{% elif not services %}<p>No public services yet.</p>{% endif %}
+{% macro pct(value) %}{{ '%.1f%%'|format(value*100) if value is not none else 'No data' }}{% endmacro %}
+{% for s in services %}
+<article><h2>{{ s.alias }}</h2>
+<p><strong>{{ s.state|capitalize }}</strong> · Last observed health: {{ s.health|capitalize }}</p>
+{% if s.state == 'paused' %}<p class="note">Paused. Checks are suspended.</p>
+{% elif s.freshness == 'no_data' %}<p class="note">Waiting for the first check of this run.</p>
+{% elif s.freshness == 'stale' %}<p class="note">Stale data. Current health is unknown.</p>
+{% else %}<p>Fresh observations</p>{% endif %}
+<p>Last check: {{ s.last_check or 'No data' }}</p>
+<dl><div><dt>Availability</dt><dd>{{ pct(s.availability) }}</dd><dd>{{ s.successes }} of {{ s.observed }} successful</dd></div>
+<div><dt>Coverage</dt><dd>{{ pct(s.coverage) }}</dd><dd>{{ s.observed }} of {{ s.expected }} expected</dd></div>
+<div><dt>Successful latency · p95</dt><dd>{{ s.p95_ms|string ~ ' ms' if s.p95_ms is not none else 'No data' }}</dd></div></dl>
+{% if s.observed < s.expected %}<p class="note">Incomplete history. Missing checks are excluded from availability.</p>{% endif %}
+<h3>Recent latency</h3>
+{% if s.samples %}
+{% set peak = s.samples|map(attribute='ms')|reject('none')|max|default(0) %}
+<p>Oldest to newest · Peak {{ peak }} ms · Short orange marks indicate failures. Missing windows are omitted.</p>
+<div class="chart" aria-hidden="true">{% for v in s.samples %}
+<i class="bar {{ 'failed' if v.ms is none else '' }}" style="height:{{ (v.ms or 0)*100/(peak or 1) }}%"></i>{% endfor %}</div>
+<details><summary>View {{ s.samples|length }} checks as a table</summary>
+<table><caption>Recent observations</caption><tr><th scope="col">Time (UTC)</th><th scope="col">Response</th></tr>
+{% for v in s.samples %}<tr><td>{{ v.time }}</td><td>{{ v.ms|string ~ ' ms' if v.ms is not none else 'Failed' }}</td></tr>{% endfor %}</table></details>
+{% else %}<p>No latency samples.</p>{% endif %}
+<h3>Incident timeline</h3>
+{% for event in s.incidents %}<p>Detected {{ event.detected }} · {{ 'Recovered ' ~ event.resolved if event.resolved else 'Still open' }}</p>
+{% else %}<p>No incidents recorded in this period.</p>{% endfor %}
+</article>{% endfor %}
+</main></html>
