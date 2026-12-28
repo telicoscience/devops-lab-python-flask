@@ -6,3 +6,5 @@
 !wsgi.py
 !application/templates/
 !application/templates/*.html
+!application/static/
+!application/static/*.js

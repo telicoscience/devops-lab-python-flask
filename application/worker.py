@@ -13,6 +13,7 @@ from pymongo.errors import PyMongoError
 
 from .monitors import migrate
 from .incidents import reconcile
+from .notifications import dispatch_pending, http_sender
 from .probes import catalog, probe
 
 
@@ -104,10 +105,11 @@ def collect(db, mid, entries, run=probe, now=clock):
     finish(db, doc, window, result, now())
 
 
-def tick(db, entries):
+def tick(db, entries, run=probe, now=clock, notify=None,
+         dispatch_enabled=True):
     with ThreadPoolExecutor(max_workers=4) as pool:
         jobs = [
-            pool.submit(collect, db, row["id"], entries)
+            pool.submit(collect, db, row["id"], entries, run, now)
             for row in db.monitors.find(
                 {
                     "$or": [
@@ -120,6 +122,11 @@ def tick(db, entries):
         ]
         for job in jobs:
             job.result()
+    if notify and dispatch_enabled:
+        try:
+            dispatch_pending(db, notify, now=now)
+        except Exception:
+            print("Notification dispatch failed", flush=True)
 
 
 def main():
@@ -127,6 +134,9 @@ def main():
     parser.add_argument("--once", action="store_true")
     args = parser.parse_args()
     entries = catalog(os.environ["PULSEOPS_CATALOG"])
+    disabled = os.getenv("PULSEOPS_NOTIFY_DISABLED") == "1"
+    notify_url = os.getenv("PULSEOPS_NOTIFY_URL")
+    sender = http_sender(notify_url) if (notify_url and not disabled) else None
     stop = Event()
     for sig in (signal.SIGINT, signal.SIGTERM):
         signal.signal(sig, lambda *_: stop.set())
@@ -135,7 +145,12 @@ def main():
         migrate(db)
         while not stop.is_set():
             try:
-                tick(db, entries)
+                tick(
+                    db,
+                    entries,
+                    notify=sender,
+                    dispatch_enabled=not disabled,
+                )
             except PyMongoError:
                 if args.once:
                     raise SystemExit("Database unavailable")
