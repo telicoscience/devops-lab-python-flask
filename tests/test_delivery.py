@@ -43,3 +43,41 @@ def test_no_publish_on_failed_verification():
     assert deploy["needs"] == "verify" and "always()" not in deploy["if"]
     assert "docker build" not in str(deploy) and ":latest" not in str(deploy)
     assert "docker load" in str(deploy) and "sha256sum -c" in str(deploy)
+
+
+def test_scanner_failure_aborts(tmp_path):
+    import hashlib
+    import os
+    import subprocess
+
+    # Stub only the download. No network or AWS operations in this test.
+    blob = b"fixture"
+    (tmp_path / "image.tar").write_bytes(blob)
+    (tmp_path / "SHA256SUMS").write_text(
+        hashlib.sha256(blob).hexdigest() + "  image.tar\n")
+    stub = tmp_path / "curl"
+    stub.write_text("#!/bin/sh\nexit 42\n")
+    stub.chmod(0o700)
+    env = dict(os.environ, EVIDENCE_DIR=str(tmp_path),
+               PATH=str(tmp_path) + ":" + os.environ["PATH"])
+    result = subprocess.run(["bash", "scripts/scan.sh"], env=env)
+    assert result.returncode == 42
+    assert not (tmp_path / "summary.json").exists()
+
+
+def test_scanner_config_matches_archive(tmp_path):
+    import hashlib
+    import tarfile
+    from scripts.image_evidence import confirm_identity
+
+    config = b'{"architecture":"amd64"}'
+    (tmp_path / "config.json").write_bytes(config)
+    (tmp_path / "manifest.json").write_text('[{"Config":"config.json"}]')
+    archive = tmp_path / "image.tar"
+    with tarfile.open(archive, "w") as bundle:
+        for name in ("config.json", "manifest.json"):
+            bundle.add(tmp_path / name, arcname=name)
+    key = "sha256:" + hashlib.sha256(config).hexdigest()
+    assert confirm_identity(archive, {"ImageID": key}) == key
+    with pytest.raises(ValueError):
+        confirm_identity(archive, {"ImageID": "sha256:" + "a"*64})

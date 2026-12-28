@@ -9,7 +9,7 @@
 | [Process health](https://rest-api-flask-psi.vercel.app/health/live) | Flask handled the request. The check works independently of MongoDB. |
 | [Database readiness](https://rest-api-flask-psi.vercel.app/health/ready) | MongoDB answered a ping. Verifying write access and persistence requires a separate test. |
 
-[Eight-sprint roadmap](docs/roadmap.md) · [Architecture decisions](docs/adr/0001-pulseops.md) · [Local demo](#local-demo) · [Engineering log](docs_build-log.md) · [Issue tracker](https://github.com/telicoscience/devops-lab-python-flask/issues/1)
+[Eight-sprint roadmap](docs/roadmap.md) · [Architecture decisions](docs/adr/0001-pulseops.md) · [Local demo](#local-demo) · [Baseline](docs/baseline.md) · [Engineering log](docs_build-log.md) · [Issue tracker](https://github.com/telicoscience/devops-lab-python-flask/issues/1)
 
 ## Operator API
 
@@ -158,18 +158,17 @@ Use synthetic inputs only. Record routes require a bearer token. Never put recor
 
 ```mermaid
 flowchart LR
-    A[Manual dispatch on main] --> B[Tests and review gate]
-    B -->|OIDC| C[AWS role]
-    C --> D[Build Docker image]
-    D -->|Commit SHA and latest| E[Amazon ECR]
-    E --> F[Render task definition]
-    F --> G[ECS Fargate rollout]
+    A[Manual dispatch on main] --> B[Build and integration tests]
+    B --> C[Trivy and review gate]
+    C --> D[Verify archived image]
+    D --> E[OIDC and ECR push]
+    E --> F[ECS by digest]
 ```
 
 This diagram follows the checked-in configuration. A successful live deployment has yet to be verified.
 
 - **Release trigger** — The workflow [`.github/workflows/main.yml`](.github/workflows/main.yml) runs only via manual `workflow_dispatch` and does not trigger AWS deployment on pushes to `main`. The verification job runs the [local test target](makefile) and checks eligibility before the deployment job. See the [release policy](docs/release-policy.md). [Separate CI and deployment](https://github.com/telicoscience/devops-lab-python-flask/issues/2).
-- **Runtime contract** — [wsgi.py](wsgi.py) listens on 5000. The ECS task maps 3000 and omits the database settings expected by [ProdConfig](config.py). [Align the configuration](https://github.com/telicoscience/devops-lab-python-flask/issues/11).
+- **Runtime contract** — Gunicorn, Docker, Compose and the [ECS template](ecs-taskdef.json) use web port 5000. The deployment job validates service mappings and renders secret references. The [rollback report](docs/reports/web-rollback.md) covers disposable infrastructure.
 - **Local safety** — [Generate private Compose credentials](docs/local-stack.md) before starting the stack. Keep MongoDB inside its Docker network.
 
 ## Engineering roadmap

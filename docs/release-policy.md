@@ -35,3 +35,18 @@ Require the **test** and **integration** jobs for the current revision before pr
 The controlled [negative run](https://github.com/telicoscience/devops-lab-python-flask/actions/runs/52352917003) on the temporary PR branch failed in make test with one deliberate assertion. The replacement test checks that integration depends on the Python job. Merge only the final successful revision.
 
 Manual ECS dispatch repeats the disposable integration check in the read-only verification job before the job with OIDC permissions can begin. No change to repository protection rules is implied.
+
+## Artifact identity and publication
+
+The read-only job exports the image that ran the persistence tests by its Docker image ID. It records the archive SHA-256, source SHA and image ID, then verifies the archive before scanning. The scan uses a checksum-pinned Trivy release. The seven-day scan-evidence artifact includes a CycloneDX SBOM, archive checksums and a report limited to revision, identity, package, severity, fix and advisory ID. Trivy identifies the configuration JSON. Verification hashes that exact member of the single-image Docker archive and compares the scanner ID. Docker may identify the manifest instead. The registry manifest digest is a separate identifier. It becomes available only after an authorized push.
+
+Scanner errors, missing reports and identity mismatches fail CI. Fixable HIGH and CRITICAL findings are reported in PR checks and block manual release. Findings without a published fix require review against the SBOM. No exceptions are active. Any policy exception requires a reviewed change identifying owner, advisory, mitigations and expiry date. No release override flag is provided.
+
+The manual workflow serializes production requests. Only after verification succeeds can the deployment job load the same archive, check its SHA-256 and confirm the image ID. It tags the verified image for transport and renders the registry digest into ECS. A wrong container name or port blocks rollout. Rehearse offline with `python -m pytest -q tests/test_delivery.py`. No AWS login is required for these tests.
+
+## Access boundaries for an authorized ECS environment
+
+- Keep Production restricted to main and require approval. Scope AWS_ROLE_TO_ASSUME to this repository's Production subject and the AWS STS audience. Allow ECR login, upload to the selected repository, ECS task registration, describe/update on the chosen service and pass-role for only the two task roles. Do not grant the CI test job cloud credentials.
+- Set AWS_REGION, ECR_REPOSITORY, ECS_CLUSTER, ECS_SERVICE and CONTAINER_NAME (web) in the protected environment. Set EXECUTION_ROLE_ARN and TASK_ROLE_ARN to distinct roles. MONGO_SECRET_ARN and TOKEN_SECRET_ARN point to the two regional Secrets Manager entries. Do not store secret values in the task definition.
+- The ECS execution role needs pull, log delivery and access to those two secrets, plus the specific key if applicable. The application task role needs no AWS API access for this lab. The task checks liveness on port 5000. Configure the service target group to check /health/ready on web:5000. Actual cloud configuration remains unverified.
+- Suspend deployment on a failed gate. Preserve the previous task revision and digest. Verify both probes and a synthetic read after restoring that revision in an authorized environment. The independent worker rollout remains tracked in #27.

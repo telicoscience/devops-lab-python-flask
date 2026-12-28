@@ -112,7 +112,7 @@ jobs:
           digest=$(awk '/digest: sha256:/ {print $3}' push.log | tail -1)
           [[ "$digest" =~ ^sha256:[0-9a-f]{64}$ ]]
           python scripts/render_task.py "$image@$digest" > task.json
-          echo "Deployed candidate $GITHUB_SHA $digest" >> "$GITHUB_STEP_SUMMARY"
+          echo "Verified registry candidate $GITHUB_SHA $digest" >> "$GITHUB_STEP_SUMMARY"
           aws ecs describe-services --cluster "$ECS_CLUSTER" --services "$ECS_SERVICE" --query 'services[0].loadBalancers' > mappings.json
           python scripts/render_task.py --check-service mappings.json
       - name: Deploy ECS service
