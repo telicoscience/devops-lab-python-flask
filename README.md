@@ -11,6 +11,12 @@
 
 [Eight-sprint roadmap](docs/roadmap.md) · [Architecture decisions](docs/adr/0001-pulseops.md) · [Local demo](#local-demo) · [Engineering log](docs_build-log.md) · [Issue tracker](https://github.com/telicoscience/devops-lab-python-flask/issues/1)
 
+## Operator API
+
+[Setup and access policy](docs/adr/0002-monitor-storage.md) · [OpenAPI](docs/openapi.yaml)
+
+An opt-in API supports authenticated monitor creation, editing, pause, resume and archive. The collector and public dashboard are still planned.
+
 ## Planned monitoring workflow
 
 An operator selects an approved service. A separate worker checks it on a schedule and records each observation. The public status page will show latency, availability, collection coverage and incident history. A synthetic replay will let visitors explore an outage without changing a live service.

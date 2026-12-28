@@ -1,0 +1,130 @@
+openapi: 3.0.3
+info: {title: PulseOps operator API, version: 1.0.0}
+servers: [{url: /api/v1}]
+security:
+  - session: []
+  - reader: []
+paths:
+  /session:
+    post:
+      summary: Create a 30-minute operator session
+      security: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [password]
+              properties: {password: {type: string, format: password}}
+      responses:
+        '200':
+          description: Secure session cookie and CSRF token
+          content:
+            application/json:
+              schema: {type: object, properties: {csrf: {type: string}}}
+        '400': {description: Invalid JSON}
+        '401': {description: Invalid credentials}
+        '429': {description: Login rate limit}
+    delete:
+      summary: Revoke current session
+      security: [{session: [], csrf: []}]
+      responses:
+        '204': {description: Logged out}
+        '401': {description: Expired or missing session}
+        '403': {description: CSRF or scope failure}
+  /monitors:
+    get:
+      summary: List monitors including archived entries
+      parameters:
+        - {name: offset, in: query, schema: {type: integer, default: 0, minimum: 0, maximum: 100000}}
+        - {name: limit, in: query, schema: {type: integer, default: 20, minimum: 1, maximum: 50}}
+      responses:
+        '200':
+          description: Ordered by creation time and ID
+          content:
+            application/json:
+              schema: {type: array, items: {$ref: '#/components/schemas/Monitor'}}
+        '400': {description: Invalid page}
+        '401': {description: Unauthorized}
+    post:
+      summary: Create a monitor for an approved catalog key
+      security: [{session: [], csrf: []}]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              allOf:
+                - {$ref: '#/components/schemas/Fields'}
+                - {type: object, required: [name, target]}
+            example: {name: Web, target: web}
+      responses:
+        '201': {$ref: '#/components/responses/One'}
+        '400': {description: Invalid fields}
+        '401': {description: Unauthorized}
+        '403': {description: CSRF or scope failure}
+        '409': {description: Duplicate target or quota exceeded}
+  /monitors/{id}:
+    parameters:
+      - {name: id, in: path, required: true, schema: {type: string}}
+    get:
+      summary: Read a monitor
+      responses:
+        '200': {$ref: '#/components/responses/One'}
+        '401': {description: Unauthorized}
+        '404': {description: Unknown ID}
+    patch:
+      summary: Supply current version and either changed fields or one action
+      security: [{session: [], csrf: []}]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              allOf:
+                - {$ref: '#/components/schemas/Fields'}
+                - type: object
+                  required: [version]
+                  properties:
+                    version: {type: integer}
+                    action: {type: string, enum: [pause, resume, archive]}
+            example: {version: 1, action: pause}
+      responses:
+        '200': {$ref: '#/components/responses/One'}
+        '400': {description: Invalid update}
+        '401': {description: Unauthorized}
+        '403': {description: CSRF or scope failure}
+        '404': {description: Unknown ID}
+        '409': {description: Stale version, duplicate key or invalid transition}
+components:
+  securitySchemes:
+    session: {type: apiKey, in: cookie, name: __Host-pulseops}
+    reader: {type: http, scheme: bearer}
+    csrf: {type: apiKey, in: header, name: X-CSRF-Token}
+  responses:
+    One:
+      description: Monitor snapshot
+      content:
+        application/json:
+          schema: {$ref: '#/components/schemas/Monitor'}
+  schemas:
+    Fields:
+      type: object
+      properties:
+        name: {type: string, minLength: 1, maxLength: 80}
+        target: {type: string}
+        public: {type: boolean, default: false}
+        interval: {type: integer, minimum: 30, maximum: 3600, default: 60}
+        timeout: {type: integer, minimum: 1, maximum: 10, default: 5}
+    Monitor:
+      allOf:
+        - {$ref: '#/components/schemas/Fields'}
+        - type: object
+          properties:
+            id: {type: string}
+            version: {type: integer}
+            state: {type: string, enum: [active, paused, archived]}
+            created: {type: string, format: date-time}
+            updated: {type: string, format: date-time}
+            next_run: {type: string, format: date-time, nullable: true}

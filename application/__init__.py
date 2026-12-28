@@ -9,6 +9,7 @@ from pymongo.errors import PyMongoError
 
 from .app import CreateUser, LookupUser, Users, OlaMundo
 from .db import create_connections
+from .monitors import register
 
 
 def create_app(config):
@@ -99,4 +100,5 @@ def create_app(config):
     api.add_resource(CreateUser, "/user", endpoint="user")
     api.add_resource(LookupUser, "/user/lookup", endpoint="lookup")
 
+    register(app, ping_database)
     return app
