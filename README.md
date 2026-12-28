@@ -19,11 +19,15 @@ An opt-in API supports authenticated monitor creation, editing, pause, resume an
 
 ## Read-only status
 
+[Live service status](https://rest-api-flask-psi.vercel.app/status) · [Public JSON](https://rest-api-flask-psi.vercel.app/api/v1/public/status)
+
+Both routes returned HTTP 200 on Vercel after PR #38. No services were public at verification time. An empty list confirms the view is reachable and provides no uptime evidence. The Vercel web process does not run the scheduler.
+
 After [starting the local stack](docs/local-stack.md), open [Service status](http://127.0.0.1:5000/status) or the [public JSON projection](http://127.0.0.1:5000/api/v1/public/status). These links use the default local port. An empty catalog shows no services. A database outage returns 503. The dashboard never starts a probe.
 
 The last 24 hours include up to 24 recent latency samples and ten recent or open incidents per published monitor. Expand the table with Tab and Enter. Check the UTC timestamp and coverage before interpreting availability. A paused service can still have an open incident. A stale observation describes the past.
 
-Browsers requesting HTML at / receive navigation. JSON, wildcard and unspecified Accept retain the original greeting. Responses vary by Accept and prevent caching. Remove public visibility to withdraw a service. Roll back the web revision to remove both routes. Hosted dashboard and replay links require separate deployment checks.
+Browsers requesting HTML at / receive navigation. JSON, wildcard and unspecified Accept retain the original greeting. Responses vary by Accept and prevent caching. Remove public visibility to withdraw a service. Roll back the web revision to remove both routes. The synthetic browser replay is planned.
 
 ## Monitoring workflow
 
