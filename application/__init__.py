@@ -10,10 +10,12 @@ from pymongo.errors import PyMongoError
 from .app import CreateUser, LookupUser, Users, OlaMundo
 from .db import create_connections
 from .monitors import register
+from .telemetry import setup
 
 
 def create_app(config):
     app = Flask(__name__)
+    setup(app)
     app.config.from_object(config)
     app.debug = False
     app.config["MAX_CONTENT_LENGTH"] = 16 * 1024
@@ -71,7 +73,7 @@ def create_app(config):
         try:
             ping_database()
         except (PyMongoError, ConnectionFailure, ValueError) as exc:
-            app.logger.warning('MongoDB unavailable (%s)', type(exc).__name__)
+            g.failure_class = type(exc).__name__
             return {"message": "Database unavailable."}, 503
 
     @app.after_request
@@ -90,8 +92,7 @@ def create_app(config):
         try:
             ping_database()
         except (PyMongoError, ConnectionFailure, ValueError) as exc:
-            app.logger.warning('Readiness check failed (%s)',
-                               type(exc).__name__)
+            g.failure_class = type(exc).__name__
             return {"status": "unavailable"}, 503
         return {"status": "ready"}, 200
 
