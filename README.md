@@ -193,4 +193,4 @@ Start with [release isolation](https://github.com/telicoscience/devops-lab-pytho
 
 [Separate Kubernetes lab](https://github.com/telicoscience/devops-labs-docker-k8s) · [Télico Oliveira](https://github.com/telicoscience)
 
-[Request triage, workload measurements and alert thresholds](docs/runbooks/triage.md)
+[Request triage, workload measurements and alert thresholds](docs/runbooks/triage.md) · [Private metrics and local dashboards](docs/observability.md)

@@ -20,6 +20,8 @@ def hosted_database():
 class ProdConfig:
     OPERATOR_HASH = os.getenv("PULSEOPS_OPERATOR_HASH")
     MONITOR_READ_TOKEN = os.getenv("PULSEOPS_READ_TOKEN")
+    METRICS_TOKEN = os.getenv("PULSEOPS_METRICS_TOKEN")
+    METRICS_DIR = os.getenv("PULSEOPS_METRICS_DIR")
     TARGET_KEYS = set(filter(None, os.getenv(
         "PULSEOPS_TARGET_KEYS", "").split(",")))
     DISABLE_CONSOLE = os.getenv("PULSEOPS_DISABLE_CONSOLE") == "1"
@@ -37,5 +39,6 @@ class PreviewConfig:
     DEBUG = False
     DISABLE_CONSOLE = True
     DISABLE_DEMO = False
+    METRICS_TOKEN = None
     LAB_API_TOKEN = None
     MONGODB_SETTINGS = None

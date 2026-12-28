@@ -17,6 +17,8 @@ from uuid import uuid4
 from pymongo import ReturnDocument
 from pymongo.errors import DuplicateKeyError
 
+from .metrics import record_notification_failure
+
 DEFAULT_CHANNELS = ("webhook",)
 MAX_ATTEMPTS = 5
 BASE_DELAY_S = 15
@@ -200,6 +202,8 @@ def finish_one(db, doc, outcome, reason, stamp):
         {"$set": fields, "$unset": {"lease": "", "until": ""}},
         return_document=ReturnDocument.AFTER,
     )
+    if result and outcome in ("retry", "permanent", "uncertain"):
+        record_notification_failure(db, outcome)
     return result
 
 

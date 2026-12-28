@@ -23,7 +23,7 @@ Use route templates and status classes as labels. Keep request IDs in logs only.
 
 ## Operational decisions
 
-Proposed objectives for a healthy five-minute lab window are under 1% HTTP 5xx and p95 below 500 ms for the web API. Fault injection intentionally violates the error budget. The snapshot rules in application/telemetry.py are tested with synthetic values. Worker and notification signals await their respective implementations. No paging service is configured.
+Proposed objectives for a healthy five-minute lab window are under 1% HTTP 5xx and p95 below 500 ms for the web API. Fault injection intentionally violates the error budget. Private Prometheus metrics, alert rules and local Grafana dashboards are documented in [docs/observability.md](../observability.md) (enabled via the optional `observability` Compose profile). No external paging service is configured.
 
 | Trigger | Diagnose and act | Verify and reverse |
 | --- | --- | --- |

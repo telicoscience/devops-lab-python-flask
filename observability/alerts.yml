@@ -1,0 +1,58 @@
+groups:
+  - name: pulseops-runtime
+    rules:
+      - alert: PulseOpsDatabaseDown
+        expr: pulseops_database_ready == 0
+        for: 45s
+        labels:
+          severity: critical
+          component: database
+        annotations:
+          summary: PulseOps API cannot reach MongoDB
+          description: Readiness probe reports database unavailable for 45s while API remains running.
+
+      - alert: PulseOpsWorkerStale
+        expr: pulseops_worker_heartbeat_age_seconds > 125 or pulseops_worker_stale_total > 0
+        for: 1m
+        labels:
+          severity: warning
+          component: worker
+        annotations:
+          summary: PulseOps collector heartbeat is stale
+          description: One or more registered workers stopped reporting heartbeats within 2*interval + 5s.
+
+      - alert: PulseOpsNotificationBacklog
+        expr: pulseops_notifications_queued >= 100
+        for: 2m
+        labels:
+          severity: warning
+          component: notifications
+        annotations:
+          summary: PulseOps notification outbox backlog reached 100+
+          description: Check receiver health, backoff delays and delivery failures.
+
+      - alert: PulseOpsApiHigh5xx
+        expr: >
+          sum(rate(pulseops_http_requests_total{status_class="5xx"}[5m]))
+          / clamp_min(sum(rate(pulseops_http_requests_total[5m])), 1e-9) > 0.01
+        for: 5m
+        labels:
+          severity: warning
+          component: api
+        annotations:
+          summary: PulseOps API 5xx ratio exceeded 1%
+          description: Correlate X-Request-ID in structured logs and check database readiness before rolling back.
+
+      - alert: PulseOpsApiHighLatency
+        expr: >
+          histogram_quantile(
+            0.95,
+            sum by (le) (rate(pulseops_http_request_duration_seconds_bucket[5m]))
+          ) > 0.5
+        for: 5m
+        labels:
+          severity: warning
+          component: api
+        annotations:
+          summary: PulseOps API p95 latency exceeded 500ms
+          description: Inspect database latency and request telemetry by route template.
