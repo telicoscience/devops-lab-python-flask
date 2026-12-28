@@ -27,3 +27,11 @@ The complete PR file list must include an application Python module, config.py, 
 Run `python -m pytest -q tests/test_release.py` from the repository root. Tests use synthetic GitHub responses and parse the workflow files. The docs-only case rejects a reviewed change to docs/roadmap.md. The untrusted-event case refuses a pull request before any API call. Neither test has an AWS client or publishes images.
 
 For hosted evidence, inspect the PR checks and the run history of both workflows. Verify the fork and docs-only cases separately. Record the event, SHA, job permissions and skipped jobs without secrets. Do not dispatch a real release for this exercise.
+
+## Integration gate
+
+Require the **test** and **integration** jobs for the current revision before promotion. The first checks imports, dependency consistency, lint, normal and reverse order, and isolated lookup. The second builds a standalone image and exercises an isolated MongoDB volume. CI has read-only repository permission and no AWS deployment role. A seven-day artifact records a sanitized test summary. Only aggregate diagnostics and container state are printed on integration failure.
+
+The controlled [negative run](https://github.com/telicoscience/devops-lab-python-flask/actions/runs/52352917003) on the temporary PR branch failed in make test with one deliberate assertion. The replacement test checks that integration depends on the Python job. Merge only the final successful revision.
+
+Manual ECS dispatch repeats the disposable integration check in the read-only verification job before the job with OIDC permissions can begin. No change to repository protection rules is implied.

@@ -1,5 +1,6 @@
 from hmac import compare_digest
 from threading import Lock
+from urllib.parse import urlsplit
 
 from flask import Flask, g, request
 from flask_restful import Api
@@ -29,6 +30,12 @@ def create_app(config):
     if app.config.get("REQUIRE_RECORDS") and (
             not configured or not tokens["primary"]):
         raise ValueError("Missing record service configuration")
+    if app.config.get("REQUIRE_RECORDS"):
+        uri = urlsplit(app.config["MONGODB_SETTINGS"].get("host", ""))
+        if (uri.scheme not in {"mongodb", "mongodb+srv"} or not uri.hostname
+                or not uri.path.strip("/") or not uri.username
+                or not uri.password):
+            raise ValueError("Invalid record database configuration")
     connection_lock = Lock()
     if not hosted:
         create_connections(app.config)
@@ -45,7 +52,7 @@ def create_app(config):
             get_connection().admin.command('ping')
 
     @app.before_request
-    def protect_hosted_records():
+    def protect_records():
         if request.endpoint not in {"user", "users", "lookup"}:
             return
         if not configured or not tokens["primary"]:

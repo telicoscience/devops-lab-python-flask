@@ -49,3 +49,19 @@ python -m pytest -q tests/test_release.py               15 passed
 ```
 
 The runtime-only environment imported wsgi and returned 200 for liveness without mongomock installed. No remote database, image push, AWS deployment or live fork was used for these tests. See [release policy](docs/release-policy.md). Earlier environment and test-order notes describe previous revisions.
+
+## Sprint 1 · Issues 5–8 · 2026-12-28
+
+[PR #31](https://github.com/telicoscience/devops-lab-python-flask/pull/31) started with a [controlled failure](https://github.com/telicoscience/devops-lab-python-flask/actions/runs/52352917003). The temporary assertion failed in make test. The [first green run](https://github.com/telicoscience/devops-lab-python-flask/actions/runs/52353305429) at efaa9b3 replaced it and verified a disposable stack on GitHub Actions.
+
+| Observation | Result |
+| --- | --- |
+| Docker inspect size for this build | 49,266,142 bytes |
+| API process UID and bind mounts | 10001, zero mounts |
+| Invalid database login | Rejected with authentication failure |
+| Unauthenticated list | 401 |
+| Liveness and readiness | 200 before and after recreation |
+| Synthetic creation and subsequent lookup | 201 then 200 with matching opaque ID |
+| Teardown | Disposable volume removed |
+
+Reproduce with `bash scripts/integration.sh` from a clean clone. The measured size is runner-specific. These checks use MongoDB in Compose and do not write to Atlas. The separate operator slots are for this lab only. The legacy collection has no migration path until ownership is verified.
