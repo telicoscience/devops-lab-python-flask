@@ -12,6 +12,7 @@ from pymongo import MongoClient, ReturnDocument
 from pymongo.errors import PyMongoError
 
 from .monitors import migrate
+from .incidents import reconcile
 from .probes import catalog, probe
 
 
@@ -27,6 +28,7 @@ def flush(db, doc):
             "scheduled_at": sample["scheduled_at"],
         }
         db.checks.update_one(key, {"$setOnInsert": sample}, upsert=True)
+        reconcile(db, doc["id"])
         db.monitors.update_one(
             {"id": doc["id"], "pending.scheduled_at": key["scheduled_at"]},
             {"$unset": {"pending": ""}},

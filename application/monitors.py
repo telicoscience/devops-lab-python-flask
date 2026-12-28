@@ -24,6 +24,9 @@ def now():
 
 
 def migrate(db):
+    db.incidents.create_index([("monitor_id", 1), ("detected", -1)])
+    db.incidents.create_index("monitor_id", unique=True,
+                              partialFilterExpression={"resolved": None})
     db.checks.create_index([("monitor_id", 1), ("scheduled_at", 1)],
                            unique=True)
     db.monitors.create_index("id", unique=True)
@@ -267,3 +270,36 @@ def detail(monitor_id):
     except DuplicateKeyError:
         return error(409)
     return jsonify(view(result)) if result else error(409)
+
+
+@bp.get("/monitors/<monitor_id>/<kind>")
+def report(monitor_id, kind):
+    from .reports import PERIODS, page, parse, summary
+    from .incidents import current
+
+    if kind not in ("checks", "incidents", "summary"):
+        return error(404)
+    db = database()
+    doc = db.monitors.find_one({"id": monitor_id})
+    if not doc:
+        return error(404)
+    stamp = now().replace(tzinfo=None)
+    try:
+        period = PERIODS[request.args.get("period", "24h")]
+        end = parse(request.args["end"]) if "end" in request.args else stamp
+        start = end - period
+        if end > stamp:
+            return error(400)
+        before = parse(request.args["before"]) if "before" in request.args \
+            else None
+    except (KeyError, ValueError, OverflowError):
+        return error(400)
+    if kind == "summary":
+        state = db.progress.find_one({"_id": monitor_id}) or {}
+        health, freshness = current(doc, state, stamp)
+        result = dict(summary(db, doc, start, end), health=health,
+                      freshness=freshness, state=doc["state"])
+    else:
+        result = page(db, monitor_id, kind, start, end, before)
+    return jsonify(
+        **result, end=end.isoformat()+"Z")

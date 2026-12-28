@@ -97,6 +97,20 @@ paths:
         '403': {description: CSRF or scope failure}
         '404': {description: Unknown ID}
         '409': {description: Stale version, duplicate key or invalid transition}
+  /monitors/{id}/{kind}:
+    get:
+      summary: Read UTC monitor reports (see docs/reports.md)
+      parameters:
+        - {name: id, in: path, required: true, schema: {type: string}}
+        - {name: kind, in: path, required: true, schema: {type: string, enum: [checks, incidents, summary]}}
+        - {name: period, in: query, schema: {type: string, enum: [24h, 7d]}}
+        - {name: end, in: query, schema: {type: string, format: date-time}}
+        - {name: before, in: query, schema: {type: string, format: date-time}}
+      responses:
+        '200': {description: Ratios and latency or a page of up to 50 records}
+        '400': {description: Invalid time range}
+        '401': {description: Missing credentials}
+        '404': {description: Unknown monitor}
 components:
   securitySchemes:
     session: {type: apiKey, in: cookie, name: __Host-pulseops}

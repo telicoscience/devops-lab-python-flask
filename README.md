@@ -13,7 +13,7 @@
 
 ## Operator API
 
-[Setup and access policy](docs/adr/0002-monitor-storage.md) · [OpenAPI](docs/openapi.yaml)
+[Setup and access policy](docs/adr/0002-monitor-storage.md) · [OpenAPI](docs/openapi.yaml) · [Incident reports](docs/reports.md)
 
 An opt-in API supports authenticated monitor creation, editing, pause, resume and archive. The [separate collector](docs/collection.md) is opt-in. The public dashboard is planned.
 
