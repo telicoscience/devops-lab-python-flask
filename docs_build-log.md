@@ -31,3 +31,21 @@ The next build passed, but the production function returned HTTP 500 during a Mo
 ## Next evidence
 
 Attach the command, source revision, expected result and sanitized output to each [roadmap task](https://github.com/telicoscience/rest-api-flask/issues/1). Keep local simulations and live cloud runs clearly identified.
+
+## Sprint 1 · Issues 2–4 · 2026-12-28
+
+Baseline c5f4bd2 reproduced the isolated lookup failure. The new fixture creates data per test and disconnects MongoEngine on teardown. The hosted tests cover both token checks and unavailable configuration. The deployment tests use synthetic GitHub metadata.
+
+Local output on Python 3.12.16 after separate runtime and developer installs:
+
+```text
+python -m pip check                                    No broken requirements found.
+make test                                              lint passed, 38 passed
+python -m pytest -q tests                              38 passed
+python -m pytest -q tests --reverse                    38 passed
+python -m pytest -q tests/test_application.py::TestApplication::test_get_user
+                                                       1 passed
+python -m pytest -q tests/test_release.py               15 passed
+```
+
+The runtime-only environment imported wsgi and returned 200 for liveness without mongomock installed. No remote database, image push, AWS deployment or live fork was used for these tests. See [release policy](docs/release-policy.md). Earlier environment and test-order notes describe previous revisions.

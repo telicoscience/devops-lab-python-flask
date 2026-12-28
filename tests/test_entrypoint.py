@@ -30,7 +30,7 @@ assert client.post('/user').status_code == 503
 
 
 def test_hosted_access():
-    from config import MockConfig
+    from conftest import MockConfig
     from mongoengine import disconnect
 
     class HostedMock(MockConfig):
@@ -54,7 +54,7 @@ def test_hosted_access():
 
 
 def test_dns_failure_is_isolated_and_retryable(monkeypatch):
-    from config import MockConfig
+    from conftest import MockConfig
     from mongoengine import disconnect
     from pymongo.errors import ConfigurationError
     import application
@@ -87,3 +87,32 @@ def test_dns_failure_is_isolated_and_retryable(monkeypatch):
         assert client.get('/users', headers=headers).status_code == 200
     finally:
         disconnect()
+
+
+def test_preview_ignores_hosted_credentials():
+    env = dict(os.environ, VERCEL='1', VERCEL_ENV='preview',
+               MONGODB_URI='invalid', LAB_API_TOKEN='synthetic')
+    subprocess.run([sys.executable, '-c', """
+from wsgi import app
+assert app.config['MONGODB_SETTINGS'] is None
+assert app.config['LAB_API_TOKEN'] is None
+client = app.test_client()
+assert client.get('/health/live').status_code == 200
+assert client.get('/health/ready').status_code == 503
+assert client.post('/user').status_code == 503
+"""], env=env, check=True, timeout=15)
+
+
+def test_hosted_record_methods():
+    from conftest import MockConfig
+
+    class Hosted(MockConfig):
+        HOSTED = True
+        LAB_API_TOKEN = 'test-only'
+
+    client = create_app(Hosted).test_client()
+    headers = {'Authorization': 'Bearer test-only'}
+    assert client.get('/user', headers=headers).status_code == 405
+    assert client.post('/user/example', headers=headers).status_code == 405
+    assert client.get('/user/example', headers=headers).status_code == 400
+    assert client.get('/user/example').status_code == 401

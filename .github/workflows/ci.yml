@@ -1,0 +1,29 @@
+name: Python checks
+on:
+  pull_request:
+    branches: [main]
+  push:
+    branches: [main]
+
+permissions:
+  contents: read
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - run: python -m pip install -r requirements.txt
+      - name: Verify production imports without test packages
+        run: python -c "from wsgi import app; assert app.test_client().get('/health/live').status_code == 200"
+      - run: python -m pip install -r requirements-dev.txt
+      - run: python -m pip check
+      - run: make test
+      - run: python -m pytest -q tests --reverse
+      - run: python -m pytest -q tests/test_application.py::TestApplication::test_get_user

@@ -7,6 +7,8 @@ from application import create_app
 development = (os.getenv("FLASK_ENV") == "development"
                and not os.getenv("VERCEL"))
 config = "config.DevConfig" if development else "config.ProdConfig"
+if os.getenv("VERCEL_ENV") == "preview":
+    config = "config.PreviewConfig"
 app = create_app(config)
 
 

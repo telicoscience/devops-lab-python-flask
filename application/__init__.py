@@ -2,14 +2,12 @@ from hmac import compare_digest
 from threading import Lock
 
 from flask import Flask, request
-from flask_mongoengine.connection import create_connections
-from flask_mongoengine.json import override_json_encoder
 from flask_restful import Api
 from mongoengine.connection import ConnectionFailure, get_connection
 from pymongo.errors import PyMongoError
 
-from .app import User, Users, OlaMundo
-from .db import init_db
+from .app import CreateUser, LookupUser, Users, OlaMundo
+from .db import create_connections
 
 
 def create_app(config):
@@ -20,10 +18,8 @@ def create_app(config):
     hosted = app.config.get("HOSTED", False)
     configured = bool(app.config.get("MONGODB_SETTINGS"))
     connection_lock = Lock()
-    if hosted:
-        override_json_encoder(app)
-    else:
-        init_db(app)
+    if not hosted:
+        create_connections(app.config)
 
     def ping_database():
         if hosted:
@@ -38,7 +34,7 @@ def create_app(config):
 
     @app.before_request
     def protect_hosted_records():
-        if not hosted or request.endpoint not in {"user", "users"}:
+        if not hosted or request.endpoint not in {"user", "users", "lookup"}:
             return
         token = app.config.get("LAB_API_TOKEN")
         if not configured or not token:
@@ -71,6 +67,7 @@ def create_app(config):
 
     api.add_resource(Users, '/users')
     api.add_resource(OlaMundo, '/')
-    api.add_resource(User, '/user', '/user/<string:cpf>')
+    api.add_resource(CreateUser, "/user", endpoint="user")
+    api.add_resource(LookupUser, "/user/<string:cpf>", endpoint="lookup")
 
     return app
