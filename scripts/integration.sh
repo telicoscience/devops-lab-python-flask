@@ -33,6 +33,7 @@ docker image inspect "$(docker inspect -f '{{.Image}}' "$container")" -f 'image_
 uid=$(compose exec -T api id -u)
 echo "uid=$uid"
 test "$uid" = 10001
+compose exec -T api python - < scripts/worker_race.py
 test "$(docker inspect -f '{{len .Mounts}}' "$container")" = 0
 compose exec -T mongodb mongosh --quiet --eval '
   try { db.getSiblingDB("pulseops").auth("pulseops_app","intentionally-wrong"); }

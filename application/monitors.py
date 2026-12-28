@@ -24,6 +24,8 @@ def now():
 
 
 def migrate(db):
+    db.checks.create_index([("monitor_id", 1), ("scheduled_at", 1)],
+                           unique=True)
     db.monitors.create_index("id", unique=True)
     db.monitors.create_index("slot", unique=True, sparse=True)
     db.monitors.create_index(
@@ -167,7 +169,9 @@ def valid(doc):
 def view(doc):
     return {k: (v.replace(tzinfo=timezone.utc).isoformat()
                 if isinstance(v, datetime) else v)
-            for k, v in doc.items() if k not in {"_id", "slot"}}
+            for k, v in doc.items()
+            if k in EDIT | {"id", "state", "version", "created",
+                            "updated", "next_run"}}
 
 
 @bp.post("/monitors")
@@ -181,7 +185,8 @@ def create():
     table = database().monitors
     stamp = now()
     doc.update(id=uuid4().hex, state="active", version=1, created=stamp,
-               updated=stamp, next_run=stamp)
+               updated=stamp, next_run=stamp, epoch=0,
+               schedule=[dict(start=stamp, interval=doc["interval"])])
     # Unique slots enforce the quota even for concurrent requests.
     for slot in range(LIMIT):
         try:
@@ -240,7 +245,21 @@ def detail(monitor_id):
             return error(400)
     elif not valid(doc | data):
         return error(400)
-    update["$set"] = dict(data, updated=now())
+    stamp = now()
+    if {"state", "interval", "target"} & data.keys():
+        schedule = doc.get("schedule", [
+            dict(start=doc["created"], interval=doc["interval"])])
+        if schedule and "end" not in schedule[-1]:
+            schedule[-1]["end"] = stamp
+        if data.get("state", doc["state"]) == "active":
+            start = max(stamp, doc["next_run"] or stamp)
+            data["next_run"] = start
+            schedule.append(dict(start=start, interval=data.get(
+                "interval", doc["interval"])))
+        data["schedule"] = schedule
+        update["$inc"]["epoch"] = 1
+    update.setdefault("$unset", {}).update(lease="", until="")
+    update["$set"] = dict(data, updated=stamp)
     try:
         result = table.find_one_and_update(
             query, update,
