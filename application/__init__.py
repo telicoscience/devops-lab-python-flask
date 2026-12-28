@@ -75,7 +75,8 @@ def create_app(config):
 
     @app.after_request
     def prevent_record_caching(response):
-        if request.endpoint in {"user", "users", "lookup"}:
+        if request.endpoint in {"user", "users", "lookup",
+                                "health_live", "health_ready"}:
             response.headers["Cache-Control"] = "private, no-store"
         return response
 

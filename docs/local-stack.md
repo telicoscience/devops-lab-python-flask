@@ -42,3 +42,9 @@ docker compose down --volumes
 ## Client migration
 
 The legacy collection has no verified ownership metadata. It stays untouched and is inaccessible through the new endpoints. No automatic backfill or ownership assignment runs. New synthetic records use owned_lab_records. Each token slot represents a distinct fixed owner. Rotation within a slot preserves that owner's records. Never reassign a slot to another party. Use separate deployments if more than two operators need independent access.
+
+## Failure drill · #9
+
+Run `bash scripts/integration.sh` in a disposable Docker project. The first check expects 200/200 for live/ready. The script stops MongoDB only and requires 200/503 with an exact redacted JSON body. It restarts MongoDB and expects 200/200, the same API start timestamp and the original synthetic record before testing full container recreation.
+
+The driver uses a 2 s connect timeout, 2.5 s server selection and a 3 s operation budget. The local HTTP client allows 5 s for response overhead. Compose checks both endpoints every 5 s with a maximum of 12 consecutive failures before marking the API unhealthy. The recovery loop checks once per second between attempts for up to 45 s plus the last request. Never restart a healthy web process solely because its dependency is down. CI prints elapsed times for each probe.

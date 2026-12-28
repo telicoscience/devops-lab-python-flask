@@ -39,6 +39,14 @@ compose exec -T mongodb mongosh --quiet --eval '
   quit(1)'
 API_PORT=$(compose port api 5000 | cut -d: -f2)
 python scripts/smoke.py write "$scratch/id"
+started=$(docker inspect -f "{{.State.StartedAt}}" "$container")
+python scripts/probes.py up
+compose stop mongodb
+python scripts/probes.py down
+compose start mongodb
+python scripts/probes.py up
+test "$started" = "$(docker inspect -f "{{.State.StartedAt}}" "$container")"
+python scripts/smoke.py read "$scratch/id"
 compose down
 API_PORT=0
 compose up -d --wait --wait-timeout 150
