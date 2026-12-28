@@ -18,6 +18,10 @@ def hosted_database():
 
 
 class ProdConfig:
+    OPERATOR_HASH = os.getenv("PULSEOPS_OPERATOR_HASH")
+    MONITOR_READ_TOKEN = os.getenv("PULSEOPS_READ_TOKEN")
+    TARGET_KEYS = set(filter(None, os.getenv(
+        "PULSEOPS_TARGET_KEYS", "").split(",")))
     DEBUG = False
     HOSTED = True
     LAB_API_TOKEN = os.getenv('LAB_API_TOKEN')
