@@ -15,11 +15,19 @@
 
 [Setup and access policy](docs/adr/0002-monitor-storage.md) · [OpenAPI](docs/openapi.yaml) · [Incident reports](docs/reports.md)
 
-An opt-in API supports authenticated monitor creation, editing, pause, resume and archive. The [separate collector](docs/collection.md) is opt-in. The public dashboard is planned.
+An opt-in API supports authenticated monitor creation, editing, pause, resume and archive. The [separate collector](docs/collection.md) is opt-in. Set public=true only after reviewing the monitor name as a public alias.
 
-## Planned monitoring workflow
+## Read-only status
 
-An operator selects an approved service. A separate worker checks it on a schedule and records each observation. The public status page will show latency, availability, collection coverage and incident history. A synthetic replay will let visitors explore an outage without changing a live service.
+After [starting the local stack](docs/local-stack.md), open [Service status](http://127.0.0.1:5000/status) or the [public JSON projection](http://127.0.0.1:5000/api/v1/public/status). These links use the default local port. An empty catalog shows no services. A database outage returns 503. The dashboard never starts a probe.
+
+The last 24 hours include up to 24 recent latency samples and ten recent or open incidents per published monitor. Expand the table with Tab and Enter. Check the UTC timestamp and coverage before interpreting availability. A paused service can still have an open incident. A stale observation describes the past.
+
+Browsers requesting HTML at / receive navigation. JSON, wildcard and unspecified Accept retain the original greeting. Responses vary by Accept and prevent caching. Remove public visibility to withdraw a service. Roll back the web revision to remove both routes. Hosted dashboard and replay links require separate deployment checks.
+
+## Monitoring workflow
+
+An operator selects an approved service. A separate worker checks it on a schedule and records each observation. The public status page shows latency, availability, collection coverage and incident history. A synthetic replay will let visitors explore an outage without changing a live service.
 
 For example, if a worker misses five checks, the dashboard should show a gap. If the worker runs and observes three consecutive failures, it should open an incident. That distinction keeps missing data from looking like a service outage.
 
@@ -34,7 +42,7 @@ flowchart TD
     H[Synthetic fixture] --> I[Browser replay]
 ```
 
-The MVP target is Sprint 4. The routes below describe the current lab API. The worker, dashboard, alerts and replay are planned.
+The MVP target is Sprint 4. The routes below describe the current lab API. The console, alerts and replay are planned.
 
 ## Current Python DevOps Lab
 
