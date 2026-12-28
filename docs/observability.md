@@ -30,7 +30,7 @@ Gunicorn runs two worker processes (`--workers 2 --threads 2`). Setting `PULSEOP
 
 ## Optional local Compose stack
 
-Generate local credentials (creates private `.env` and `secrets/metrics.token`), then start the stack with the optional `observability` profile:
+Generate local credentials (creates private `.env`, `secrets/metrics.token` and `secrets/grafana.password`), then start the stack with the optional `observability` profile:
 
 ```bash
 python scripts/local_env.py
@@ -40,7 +40,7 @@ docker compose --profile collect --profile observability up -d --build --wait --
 Open local loopback dashboards only:
 
 - Prometheus: `http://127.0.0.1:9090` (scrapes `api:5000/metrics` using `/etc/prometheus/metrics.token`)
-- Grafana: `http://127.0.0.1:3000` (user `admin`, password from `.env`; auto-provisions the **PulseOps · API, Worker & Target Diagnostics** dashboard)
+- Grafana: `http://127.0.0.1:3000` (user `admin`, password from `secrets/grafana.password`; auto-provisions the **PulseOps · API, Worker & Target Diagnostics** dashboard)
 
 ### Diagnostic drill: stop one worker vs database outage
 

@@ -73,11 +73,12 @@ services:
     image: grafana/grafana-oss:11.5.2
     environment:
       GF_SECURITY_ADMIN_USER: admin
-      GF_SECURITY_ADMIN_PASSWORD: ${GRAFANA_ADMIN_PASSWORD:?Generate local credentials first}
+      GF_SECURITY_ADMIN_PASSWORD__FILE: /etc/grafana/admin.password
       GF_USERS_ALLOW_SIGN_UP: "false"
     volumes:
       - ./observability/grafana/provisioning:/etc/grafana/provisioning:ro
       - ./observability/grafana/dashboards:/var/lib/grafana/dashboards:ro
+      - ./secrets/grafana.password:/etc/grafana/admin.password:ro
     ports:
       - "127.0.0.1:${GRAFANA_PORT:-3000}:3000"
     depends_on:
