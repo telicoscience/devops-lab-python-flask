@@ -4,6 +4,8 @@ from datetime import timedelta
 
 from pymongo.errors import DuplicateKeyError
 
+from .notifications import enqueue_incident
+
 
 def advance(state, row):
     at = row["scheduled_at"]
@@ -67,6 +69,7 @@ def project(db, state):
             {"_id": record["_id"], "through": {"$gt": record["through"]}}
         ):
             raise
+    enqueue_incident(db, record)
     db.progress.update_one(
         {"_id": state["_id"], "at": state["at"]},
         {"$unset": {"pending": ""}},

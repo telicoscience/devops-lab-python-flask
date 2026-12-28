@@ -35,6 +35,10 @@ def migrate(db):
         "target", unique=True,
         partialFilterExpression={"slot": {"$exists": True}})
     db.monitors.create_index([("state", 1), ("next_run", 1)])
+    db.notifications.create_index(
+        [("incident_id", 1), ("event", 1), ("channel", 1)], unique=True
+    )
+    db.notifications.create_index([("status", 1), ("next_attempt", 1)])
     for table in (db.operator_sessions, db.login_attempts):
         table.create_index("expires", expireAfterSeconds=0)
 
@@ -99,6 +103,32 @@ def session_key():
     return digest(request.cookies.get(COOKIE, ""))
 
 
+def active_session(db):
+    if not request.cookies.get(COOKIE):
+        return None
+    return db.operator_sessions.find_one(
+        {"_id": session_key(), "expires": {"$gt": now()}})
+
+
+def attempt_login(db, remote_addr, password, operator_hash):
+    stamp = now()
+    # Shared across WSGI workers. Ignore untrusted forwarded headers.
+    key = digest(f"{remote_addr}/{int(stamp.timestamp()) // 60}")
+    attempt = db.login_attempts.find_one_and_update(
+        {"_id": key}, {"$inc": {"count": 1}, "$setOnInsert": {
+            "expires": stamp + timedelta(minutes=2)}},
+        upsert=True, return_document=ReturnDocument.AFTER)
+    if attempt["count"] > 5:
+        return None, None, 429
+    if not check_password_hash(operator_hash, password):
+        return None, None, 401
+    sid, csrf = token_urlsafe(32), token_urlsafe(32)
+    db.operator_sessions.delete_one({"_id": session_key()})
+    db.operator_sessions.insert_one({"_id": digest(sid), "csrf": csrf,
+                                     "expires": stamp + timedelta(minutes=30)})
+    return sid, csrf, 200
+
+
 @bp.before_request
 def authorize():
     if request.endpoint == "monitors.login":
@@ -111,10 +141,7 @@ def authorize():
         if request.method not in ("GET", "HEAD"):
             return error(403)
         return
-    if not request.cookies.get(COOKIE):
-        return error(401)
-    session = database().operator_sessions.find_one(
-        {"_id": session_key(), "expires": {"$gt": now()}})
+    session = active_session(database())
     if not session:
         return error(401)
     if request.method not in ("GET", "HEAD") and not same(
@@ -127,23 +154,11 @@ def login():
     body = request.get_json(silent=True)
     if not isinstance(body, dict) or not isinstance(body.get("password"), str):
         return error(400)
-    db = database()
-    stamp = now()
-    # Shared across WSGI workers. Ignore untrusted forwarded headers.
-    key = digest(f"{request.remote_addr}/{int(stamp.timestamp()) // 60}")
-    attempt = db.login_attempts.find_one_and_update(
-        {"_id": key}, {"$inc": {"count": 1}, "$setOnInsert": {
-            "expires": stamp + timedelta(minutes=2)}},
-        upsert=True, return_document=ReturnDocument.AFTER)
-    if attempt["count"] > 5:
-        return error(429)
-    if not check_password_hash(current_app.config["OPERATOR_HASH"],
-                               body["password"]):
-        return error(401)
-    sid, csrf = token_urlsafe(32), token_urlsafe(32)
-    db.operator_sessions.delete_one({"_id": session_key()})
-    db.operator_sessions.insert_one({"_id": digest(sid), "csrf": csrf,
-                                     "expires": stamp + timedelta(minutes=30)})
+    sid, csrf, code = attempt_login(
+        database(), request.remote_addr, body["password"],
+        current_app.config["OPERATOR_HASH"])
+    if code != 200:
+        return error(code)
     response = jsonify(csrf=csrf)
     response.set_cookie(COOKIE, sid, max_age=1800, secure=True, httponly=True,
                         samesite="Strict", path="/")
@@ -159,14 +174,27 @@ def logout():
     return response
 
 
+def field_errors(doc, targets):
+    errs = {}
+    name = doc.get("name")
+    if not isinstance(name, str) or not 0 < len(name.strip()) <= 80:
+        errs["name"] = "Enter a name between 1 and 80 characters."
+    target = doc.get("target")
+    if not isinstance(target, str) or target not in targets:
+        errs["target"] = "Select an approved target key."
+    if type(doc.get("public")) is not bool:
+        errs["public"] = "Public visibility must be true or false."
+    interval = doc.get("interval")
+    if type(interval) is not int or not 30 <= interval <= 3600:
+        errs["interval"] = "Interval must be between 30 and 3600 seconds."
+    timeout = doc.get("timeout")
+    if type(timeout) is not int or not 1 <= timeout <= 10:
+        errs["timeout"] = "Timeout must be between 1 and 10 seconds."
+    return errs
+
+
 def valid(doc):
-    return (isinstance(doc.get("name"), str)
-            and 0 < len(doc["name"].strip()) <= 80
-            and isinstance(doc.get("target"), str)
-            and doc["target"] in current_app.config["TARGET_KEYS"]
-            and type(doc["public"]) is bool
-            and type(doc["interval"]) is int and 30 <= doc["interval"] <= 3600
-            and type(doc["timeout"]) is int and 1 <= doc["timeout"] <= 10)
+    return not field_errors(doc, current_app.config["TARGET_KEYS"])
 
 
 def view(doc):
@@ -177,15 +205,14 @@ def view(doc):
                             "updated", "next_run"}}
 
 
-@bp.post("/monitors")
-def create():
-    data = request.get_json(silent=True)
+def create_record(db, data, targets):
     if not isinstance(data, dict) or data.keys() - EDIT:
-        return error(400)
+        return None, 400, {"_form": "Invalid monitor fields."}
     doc = dict(interval=60, timeout=5, public=False) | data
-    if not valid(doc):
-        return error(400)
-    table = database().monitors
+    errs = field_errors(doc, targets)
+    if errs:
+        return None, 400, errs
+    table = db.monitors
     stamp = now()
     doc.update(id=uuid4().hex, state="active", version=1, created=stamp,
                updated=stamp, next_run=stamp, epoch=0,
@@ -194,12 +221,86 @@ def create():
     for slot in range(LIMIT):
         try:
             table.insert_one(dict(doc, slot=slot))
-            return jsonify(view(doc)), 201
+            return doc, 201, {}
         except DuplicateKeyError:
             if table.find_one({"target": doc["target"],
                                "slot": {"$exists": True}}):
                 break
-    return error(409)
+    return None, 409, {"_form": "Target already monitored or quota reached."}
+
+
+def patch_record(db, monitor_id, version, raw, targets):
+    table = db.monitors
+    doc = table.find_one({"id": monitor_id})
+    if not doc:
+        return None, 404, {"_form": "Monitor not found."}
+    if (not isinstance(raw, dict) or type(version) is not int or not raw
+            or raw.keys() - EDIT - {"action"}):
+        return None, 400, {"_form": "Invalid update payload."}
+    data = dict(raw)
+    query = {"id": monitor_id, "version": version}
+    if doc["state"] == "archived" or doc["version"] != version:
+        return None, 409, {
+            "_form": "Monitor changed or is archived. Reload and try again."}
+    update = {"$inc": {"version": 1}}
+    if "action" in data:
+        action = data.pop("action")
+        if data or not isinstance(action, str):
+            return None, 400, {"_form": "Invalid monitor action."}
+        if action == "archive":
+            data.update(state="archived", next_run=None)
+            update["$unset"] = {"slot": ""}
+        elif action in ACTIONS:
+            start, end = ACTIONS[action]
+            if doc["state"] != start:
+                return None, 409, {
+                    "_form": f"Cannot {action} a {doc['state']} monitor."}
+            data.update(state=end, next_run=now() if end == "active" else None)
+        else:
+            return None, 400, {"_form": "Invalid monitor action."}
+    else:
+        errs = field_errors(doc | data, targets)
+        if errs:
+            return None, 400, errs
+    stamp = now()
+    if {"state", "interval", "target"} & data.keys():
+        naive = stamp.replace(tzinfo=None)
+        schedule = doc.get("schedule", [
+            dict(start=doc["created"], interval=doc["interval"])])
+        if schedule and "end" not in schedule[-1]:
+            schedule[-1]["end"] = naive
+        if data.get("state", doc["state"]) == "active":
+            prev = (
+                doc["next_run"].replace(tzinfo=None)
+                if doc.get("next_run")
+                else naive
+            )
+            start = max(naive, prev)
+            data["next_run"] = start
+            schedule.append(dict(start=start, interval=data.get(
+                "interval", doc["interval"])))
+        data["schedule"] = schedule
+        update["$inc"]["epoch"] = 1
+    update.setdefault("$unset", {}).update(lease="", until="")
+    update["$set"] = dict(data, updated=stamp)
+    try:
+        result = table.find_one_and_update(
+            query, update,
+            return_document=ReturnDocument.AFTER)
+    except DuplicateKeyError:
+        return None, 409, {"_form": "Target is already monitored."}
+    if not result:
+        return None, 409, {
+            "_form": "Monitor changed concurrently. Reload and try again."}
+    return result, 200, {}
+
+
+@bp.post("/monitors")
+def create():
+    data = request.get_json(silent=True)
+    doc, code, _ = create_record(
+        database(), data, current_app.config["TARGET_KEYS"])
+    return (jsonify(view(doc)), 201) if code == 201 else error(code)
 
 
 @bp.get("/monitors")
@@ -225,51 +326,14 @@ def detail(monitor_id):
     if request.method != "PATCH":
         return jsonify(view(doc))
     data = request.get_json(silent=True)
-    if (not isinstance(data, dict) or type(data.get("version")) is not int
-            or len(data) < 2 or data.keys() - EDIT - {"version", "action"}):
+    if not isinstance(data, dict) or "version" not in data:
         return error(400)
-    query = {"id": monitor_id, "version": data.pop("version")}
-    if doc["state"] == "archived" or doc["version"] != query["version"]:
-        return error(409)
-    update = {"$inc": {"version": 1}}
-    if "action" in data:
-        action = data.pop("action")
-        if data or not isinstance(action, str):
-            return error(400)
-        if action == "archive":
-            data.update(state="archived", next_run=None)
-            update["$unset"] = {"slot": ""}
-        elif action in ACTIONS:
-            start, end = ACTIONS[action]
-            if doc["state"] != start:
-                return error(409)
-            data.update(state=end, next_run=now() if end == "active" else None)
-        else:
-            return error(400)
-    elif not valid(doc | data):
-        return error(400)
-    stamp = now()
-    if {"state", "interval", "target"} & data.keys():
-        schedule = doc.get("schedule", [
-            dict(start=doc["created"], interval=doc["interval"])])
-        if schedule and "end" not in schedule[-1]:
-            schedule[-1]["end"] = stamp
-        if data.get("state", doc["state"]) == "active":
-            start = max(stamp, doc["next_run"] or stamp)
-            data["next_run"] = start
-            schedule.append(dict(start=start, interval=data.get(
-                "interval", doc["interval"])))
-        data["schedule"] = schedule
-        update["$inc"]["epoch"] = 1
-    update.setdefault("$unset", {}).update(lease="", until="")
-    update["$set"] = dict(data, updated=stamp)
-    try:
-        result = table.find_one_and_update(
-            query, update,
-            return_document=ReturnDocument.AFTER)
-    except DuplicateKeyError:
-        return error(409)
-    return jsonify(view(result)) if result else error(409)
+    body = dict(data)
+    version = body.pop("version")
+    result, code, _ = patch_record(
+        database(), monitor_id, version, body,
+        current_app.config["TARGET_KEYS"])
+    return jsonify(view(result)) if code == 200 else error(code)
 
 
 @bp.get("/monitors/<monitor_id>/<kind>")

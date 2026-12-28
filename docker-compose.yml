@@ -26,6 +26,8 @@ services:
     environment:
       PULSEOPS_OPERATOR_HASH: ${PULSEOPS_OPERATOR_HASH:-}
       PULSEOPS_TARGET_KEYS: ${PULSEOPS_TARGET_KEYS:-}
+      PULSEOPS_DISABLE_CONSOLE: ${PULSEOPS_DISABLE_CONSOLE:-}
+      PULSEOPS_DISABLE_DEMO: ${PULSEOPS_DISABLE_DEMO:-}
       PULSEOPS_REQUIRE_RECORDS: "1"
       MONGODB_URI: mongodb://pulseops_app:${APP_DB_PASSWORD:?Missing application password}@mongodb:27017/pulseops?authSource=pulseops
       LAB_API_TOKEN: ${LAB_API_TOKEN:?Missing API credential}
@@ -46,6 +48,8 @@ services:
     environment:
       MONGODB_URI: mongodb://pulseops_app:${APP_DB_PASSWORD:?Missing application password}@mongodb:27017/pulseops?authSource=pulseops
       PULSEOPS_CATALOG: "${PULSEOPS_CATALOG:-}"
+      PULSEOPS_NOTIFY_URL: "${PULSEOPS_NOTIFY_URL:-}"
+      PULSEOPS_NOTIFY_DISABLED: "${PULSEOPS_NOTIFY_DISABLED:-}"
     depends_on:
       mongodb:
         condition: service_healthy

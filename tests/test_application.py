@@ -77,6 +77,7 @@ class TestApplication:
             "/users": {"GET"}, "/user": {"POST"},
             "/user/lookup": {"GET"},
             "/status": {"GET"}, "/api/v1/public/status": {"GET"},
+            "/demo": {"GET"},
         }
         path = '/user/lookup'
         for method, url in [('GET', '/user'), ('POST', path), ('PATCH', path),

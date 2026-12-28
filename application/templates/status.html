@@ -16,7 +16,7 @@ td,th{padding:.55rem .25rem;border-bottom:1px solid #ccd9de}caption{text-align:l
 .bar{background:#087a73;flex:1;max-width:3.4rem;min-height:3px}.failed{background:#b24421}
 .note{padding:.7rem 1rem;border-left:4px solid #b24421;background:#fff3e7;color:#702e16}
 </style>
-<header><nav aria-label="Status navigation"><strong>PulseOps</strong><a href="/status">Refresh</a><a href="/api/v1/public/status">JSON</a></nav></header>
+<header><nav aria-label="Status navigation"><strong>PulseOps</strong><a href="/status">Refresh</a><a href="/api/v1/public/status">JSON</a>{% if demo_enabled %}<a href="/demo">Demo replay</a>{% endif %}</nav></header>
 <main><h1>Service status</h1>
 <p>Last 24 hours · Snapshot {{ as_of }} · All times UTC</p>
 {% if unavailable %}<p class="note" role="alert">Could not load status. <a href="/status">Try again</a></p>

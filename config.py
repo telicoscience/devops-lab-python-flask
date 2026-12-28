@@ -22,6 +22,8 @@ class ProdConfig:
     MONITOR_READ_TOKEN = os.getenv("PULSEOPS_READ_TOKEN")
     TARGET_KEYS = set(filter(None, os.getenv(
         "PULSEOPS_TARGET_KEYS", "").split(",")))
+    DISABLE_CONSOLE = os.getenv("PULSEOPS_DISABLE_CONSOLE") == "1"
+    DISABLE_DEMO = os.getenv("PULSEOPS_DISABLE_DEMO") == "1"
     DEBUG = False
     HOSTED = True
     LAB_API_TOKEN = os.getenv('LAB_API_TOKEN')
@@ -33,5 +35,7 @@ class ProdConfig:
 class PreviewConfig:
     HOSTED = True
     DEBUG = False
+    DISABLE_CONSOLE = True
+    DISABLE_DEMO = False
     LAB_API_TOKEN = None
     MONGODB_SETTINGS = None

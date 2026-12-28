@@ -11,11 +11,11 @@
 
 [Eight-sprint roadmap](docs/roadmap.md) · [Architecture decisions](docs/adr/0001-pulseops.md) · [Local demo](#local-demo) · [Baseline](docs/baseline.md) · [Engineering log](docs_build-log.md) · [Issue tracker](https://github.com/telicoscience/devops-lab-python-flask/issues/1)
 
-## Operator API
+## Operator API and console
 
-[Setup and access policy](docs/adr/0002-monitor-storage.md) · [OpenAPI](docs/openapi.yaml) · [Incident reports](docs/reports.md)
+[Setup and access policy](docs/adr/0002-monitor-storage.md) · [OpenAPI](docs/openapi.yaml) · [Incident reports](docs/reports.md) · [Notifications](docs/notifications.md)
 
-An opt-in API supports authenticated monitor creation, editing, pause, resume and archive. The [separate collector](docs/collection.md) is opt-in. Set public=true only after reviewing the monitor name as a public alias.
+An opt-in API and server-rendered operator console (`/admin`) support authenticated monitor creation, editing, pause, resume and archive with CSRF protection, field-level server validation and retained history. Set `PULSEOPS_DISABLE_CONSOLE=1` to disable console routes while keeping the operator API. The [separate collector](docs/collection.md) and [notification outbox](docs/notifications.md) are opt-in. Set `public=true` only after reviewing the monitor name as a public alias.
 
 ## Read-only status
 
@@ -27,7 +27,11 @@ After [starting the local stack](docs/local-stack.md), open [Service status](htt
 
 The last 24 hours include up to 24 recent latency samples and ten recent or open incidents per published monitor. Expand the table with Tab and Enter. Check the UTC timestamp and coverage before interpreting availability. A paused service can still have an open incident. A stale observation describes the past.
 
-Browsers requesting HTML at / receive navigation. JSON, wildcard and unspecified Accept retain the original greeting. Responses vary by Accept and prevent caching. Remove public visibility to withdraw a service. Roll back the web revision to remove both routes. The synthetic browser replay is planned.
+Browsers requesting HTML at / receive navigation. JSON, wildcard and unspecified Accept retain the original greeting. Responses vary by Accept and prevent caching. Remove public visibility to withdraw a service. Roll back the web revision to remove both routes.
+
+## Synthetic incident replay
+
+After starting the local stack, open `/demo` to replay the reference synthetic incident (1 success, 4 failures, 2 successes) with Play, Pause, Next step and Reset controls. The replay is client-only, uses the exact domain transition rules in memory, enforces `connect-src 'none'` and `form-action 'none'`, and triggers no probes, database writes or alerts. Set `PULSEOPS_DISABLE_DEMO=1` to remove the route and links while keeping `/status`.
 
 ## Monitoring workflow
 
@@ -46,7 +50,7 @@ flowchart TD
     H[Synthetic fixture] --> I[Browser replay]
 ```
 
-The MVP target is Sprint 4. The routes below describe the current lab API. The console, alerts and replay are planned.
+The Sprint 4 MVP scope (read-only status, operator console, deduplicated notifications and client-only synthetic replay) is verified locally in the test suite. Hosted `/demo` publication awaits merge and deployment. The routes below describe the legacy lab API.
 
 ## Current Python DevOps Lab
 

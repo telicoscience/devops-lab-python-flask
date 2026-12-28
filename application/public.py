@@ -109,7 +109,14 @@ def register(app, ping):
             as_of=utc(end), services=services, unavailable=code == 503
         )
         if html:
-            return render_template("status.html", **payload), code
+            return (
+                render_template(
+                    "status.html",
+                    demo_enabled=not app.config.get("DISABLE_DEMO"),
+                    **payload,
+                ),
+                code,
+            )
         return jsonify(payload), code
 
     app.register_blueprint(bp_factory(response))
