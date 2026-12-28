@@ -1,8 +1,6 @@
 import os
 from urllib.parse import quote_plus
 
-from mongomock import MongoClient
-
 
 class DevConfig:
 
@@ -35,12 +33,8 @@ class ProdConfig:
     MONGODB_SETTINGS = hosted_database()
 
 
-class MockConfig:
-
-    MONGODB_SETTINGS = {
-        'db': 'users',
-        'host': 'localhost',  # Host padrão
-        'port': 27017,  # Porta padrão
-        'mongo_client_class': MongoClient  # Usando mongomock.MongoClient
-
-    }
+class PreviewConfig:
+    HOSTED = True
+    DEBUG = False
+    LAB_API_TOKEN = None
+    MONGODB_SETTINGS = None

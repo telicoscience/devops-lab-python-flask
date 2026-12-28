@@ -1,8 +1,8 @@
 VERCEL_PROJECT = rest-api-flask 
 
 test: 
-	@flake8 . --exclude .venv
-	@pytest -v --disable-warnings
+	@python -m flake8 application tests scripts *.py
+	@python -m pytest -q tests
 compose: 
 	@docker compose build 
 	@docker compose up

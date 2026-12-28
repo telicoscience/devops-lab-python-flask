@@ -1,65 +1,70 @@
+import re
+
 import pytest
-from application import create_app
-from mongomock import MongoClient
 
 
-class TestApplication():
+@pytest.fixture
+def record():
+    # Deterministic checksum fixture for the disposable in-memory database.
+    digits = list(range(1, 10))
+    for length in (9, 10):
+        total = sum(d * w for d, w in zip(digits, range(length + 1, 1, -1)))
+        digits.append(total * 10 % 11 % 10)
+    return dict(first_name="Synthetic", last_name="Fixture",
+                cpf=f"123.456.789-{digits[9]}{digits[10]}",
+                email="fixture@example.test", birth_date="2000-02-29")
 
-    @pytest.fixture
-    def client(self):
-        app = create_app('config.MockConfig')
-        app.config['MONGODB_SETTINGS'] = {
-            'db': 'test',
-            'host': 'localhost',
-            'port': 27017,
-            'mongo_client_class': MongoClient
-        }
-        return app.test_client()
 
-    @pytest.fixture
-    def valid_user(self):
-        return {
-            "first_name": "Mateus",
-            "last_name": "Muller",
-            "cpf": "641.396.500-28",
-            "email": "contato@mateusmuller.me",
-            "birth_date": "1996-09-10"
-        }
-
-    @pytest.fixture
-    def invalid_user(self):
-        return {
-            "first_name": "Mateus",
-            "last_name": "Muller",
-            "cpf": "641.396.500-27",
-            "email": "contato@mateusmuller.me",
-            "birth_date": "1996-09-10"
-        }
-
+class TestApplication:
     def test_get_users(self, client):
-        response = client.get('/users')
-        assert response.status_code == 200
+        assert client.get('/users').json == []
 
-    def test_post_user(self, client, valid_user, invalid_user):
-        response = client.post('/user', json=valid_user)
-        assert response.status_code == 200
-        assert b"successfully" in response.data
+    def test_get_user(self, client, record):
+        created = client.post('/user', json=record)
+        assert created.status_code == 201
+        uid = created.json["id"]
+        assert re.fullmatch("[a-f0-9]{24}", uid)
+        found = client.get('/user/' + record["cpf"])
+        assert found.status_code == 200
+        expected = dict(record, _id={"$oid": uid},
+                        birth_date={"$date": "2000-02-29T00:00:00Z"})
+        assert found.json == [expected] == client.get('/users').json
 
-        response = client.post('/user', json=invalid_user)
+    def test_duplicate(self, client, record):
+        assert client.post('/user', json=record).status_code == 201
+        assert client.post('/user', json=record).status_code == 409
+        assert len(client.get('/users').json) == 1
+
+    def test_missing(self, client, record):
+        assert client.get('/user/' + record["cpf"]).status_code == 404
+        assert client.get('/user/invalid').status_code == 400
+
+    @pytest.mark.parametrize("changes", [
+        {"first_name": " "}, {"last_name": None}, {"email": "invalid"},
+        {"birth_date": "2001-02-29"}, {"birth_date": "20000229"},
+        {"cpf": "000.000.000-00"}, {"cpf": "123.456.789-00"},
+        {"cpf": "123.456.789-09extra"}, {"extra": "unexpected"},
+    ])
+    def test_invalid(self, client, record, changes):
+        assert client.post('/user', json=record | changes).status_code == 400
+        assert client.get('/users').json == []
+
+    @pytest.mark.parametrize("body", ["{", "[]", "null", "{}"])
+    def test_bad_body(self, client, body):
+        response = client.post('/user', data=body,
+                               content_type='application/json')
         assert response.status_code == 400
-        assert b"invalid" in response.data
 
-    def test_get_user(self, client, valid_user, invalid_user):
-        response = client.get('/user/%s' % valid_user["cpf"])
-        assert response.status_code == 200
-        assert response.json[0]["first_name"] == "Mateus"
-        assert response.json[0]["last_name"] == "Muller"
-        assert response.json[0]["cpf"] == "641.396.500-28"
-        assert response.json[0]["email"] == "contato@mateusmuller.me"
-
-        birth_date = response.json[0]["birth_date"]["$date"]
-        assert birth_date == "1996-09-10T00:00:00Z"
-
-        response = client.get('/user/%s' % invalid_user["cpf"])
-        assert response.status_code == 400
-        assert b"User does not exist in database!" in response.data
+    def test_route_table(self, client, record):
+        rules = {r.rule: r.methods - {"HEAD", "OPTIONS"}
+                 for r in client.application.url_map.iter_rules()
+                 if r.endpoint != 'static'}
+        assert rules == {
+            "/": {"GET"}, "/health/live": {"GET"}, "/health/ready": {"GET"},
+            "/users": {"GET"}, "/user": {"POST"},
+            "/user/<string:cpf>": {"GET"},
+        }
+        path = '/user/' + record["cpf"]
+        for method, url in [('GET', '/user'), ('POST', path), ('PATCH', path),
+                            ('DELETE', path), ('POST', '/users')]:
+            assert client.open(url, method=method).status_code == 405

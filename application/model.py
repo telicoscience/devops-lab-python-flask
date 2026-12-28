@@ -1,4 +1,4 @@
-from .db import db
+import mongoengine as db
 
 
 class UserModel(db.Document):
