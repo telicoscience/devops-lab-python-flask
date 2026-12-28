@@ -2,6 +2,10 @@ name: Deploy to ECS (Fargate)
 on:
   workflow_dispatch:
 
+concurrency:
+  group: pulseops-production
+  cancel-in-progress: false
+
 permissions:
   contents: read
 
@@ -24,10 +28,35 @@ jobs:
       - run: python -m pip check
       - run: make test
       - name: Verify isolated Compose stack before allowing AWS access
+        env:
+          EVIDENCE_DIR: ${{ runner.temp }}/candidate
         run: bash scripts/integration.sh
+      - name: Scan tested image and generate SBOM
+        env:
+          EVIDENCE_DIR: ${{ runner.temp }}/candidate
+        run: bash scripts/scan.sh
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: scan-evidence
+          path: |
+            ${{ runner.temp }}/candidate/sbom.cdx.json
+            ${{ runner.temp }}/candidate/summary.json
+            ${{ runner.temp }}/candidate/SHA256SUMS
+          retention-days: 7
       - run: python scripts/release_gate.py
         env:
           GH_TOKEN: ${{ github.token }}
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: tested-image
+          path: |
+            ${{ runner.temp }}/candidate/image.tar
+            ${{ runner.temp }}/candidate/image.id
+            ${{ runner.temp }}/candidate/SHA256SUMS
+          if-no-files-found: error
+          retention-days: 1
 
   deploy:
     needs: verify
@@ -48,6 +77,16 @@ jobs:
         with:
           persist-credentials: false
 
+      - uses: actions/download-artifact@v4
+        with:
+          name: tested-image
+          path: candidate
+      - name: Verify handoff
+        run: |
+          cd candidate
+          sha256sum -c SHA256SUMS
+          docker load -i image.tar
+          docker image inspect "$(cat image.id)" --format '{{.Id}}' | grep -Fx "$(cat image.id)"
       - name: Configure AWS credentials (OIDC)
         uses: aws-actions/configure-aws-credentials@v4
         with:
@@ -58,30 +97,28 @@ jobs:
         id: ecr-login
         uses: aws-actions/amazon-ecr-login@v2
 
-      - name: Build, tag, and push image
+      - name: Publish verified image and render its registry digest
         env:
           REGISTRY: ${{ steps.ecr-login.outputs.registry }}
-          IMAGE_TAG: ${{ github.sha }}
+          MONGO_SECRET_ARN: ${{ secrets.MONGO_SECRET_ARN }}
+          TOKEN_SECRET_ARN: ${{ secrets.TOKEN_SECRET_ARN }}
+          EXECUTION_ROLE_ARN: ${{ secrets.EXECUTION_ROLE_ARN }}
+          TASK_ROLE_ARN: ${{ secrets.TASK_ROLE_ARN }}
         run: |
-          docker build -t $REGISTRY/${{ env.ECR_REPOSITORY }}:$IMAGE_TAG .
-          docker tag $REGISTRY/${{ env.ECR_REPOSITORY }}:$IMAGE_TAG $REGISTRY/${{ env.ECR_REPOSITORY }}:latest
-          docker push $REGISTRY/${{ env.ECR_REPOSITORY }}:$IMAGE_TAG
-          docker push $REGISTRY/${{ env.ECR_REPOSITORY }}:latest
-          echo "IMAGE_URI=$REGISTRY/${{ env.ECR_REPOSITORY }}:$IMAGE_TAG" >> $GITHUB_ENV
-
-      # Se você versiona um taskdef.json, renderizamos o container image lá:
-      - name: Render ECS task definition
-        id: render
-        uses: aws-actions/amazon-ecs-render-task-definition@v1
-        with:
-          task-definition: ecs-taskdef.json
-          container-name: ${{ env.CONTAINER_NAME }}
-          image: ${{ env.IMAGE_URI }}
-
+          set -euo pipefail
+          image="$REGISTRY/$ECR_REPOSITORY"
+          docker tag "$(cat candidate/image.id)" "$image:$GITHUB_SHA"
+          docker push "$image:$GITHUB_SHA" | tee push.log
+          digest=$(awk '/digest: sha256:/ {print $3}' push.log | tail -1)
+          [[ "$digest" =~ ^sha256:[0-9a-f]{64}$ ]]
+          python scripts/render_task.py "$image@$digest" > task.json
+          echo "Deployed candidate $GITHUB_SHA $digest" >> "$GITHUB_STEP_SUMMARY"
+          aws ecs describe-services --cluster "$ECS_CLUSTER" --services "$ECS_SERVICE" --query 'services[0].loadBalancers' > mappings.json
+          python scripts/render_task.py --check-service mappings.json
       - name: Deploy ECS service
-        uses: aws-actions/amazon-ecs-deploy-task-definition@v1
+        uses: aws-actions/amazon-ecs-deploy-task-definition@v2
         with:
-          task-definition: ${{ steps.render.outputs.task-definition }}
+          task-definition: task.json
           service: ${{ env.ECS_SERVICE }}
           cluster: ${{ env.ECS_CLUSTER }}
           wait-for-service-stability: true

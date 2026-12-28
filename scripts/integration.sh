@@ -21,6 +21,7 @@ cleanup() {
       END {print "Recent errors:",errors+0,"auth failures:",auth+0,"timeouts:",timeouts+0}' || true
   fi
   compose down -v --remove-orphans || result=1
+  docker image rm "$project-broken:local" "$project-stable:local" >/dev/null 2>&1 || true
   rm -rf "$scratch"
   exit "$result"
 }
@@ -53,3 +54,54 @@ API_PORT=0
 compose up -d --wait --wait-timeout 150
 API_PORT=$(compose port api 5000 | cut -d: -f2)
 python scripts/smoke.py read "$scratch/id"
+
+# Export only the exact image that passed both persistence checks.
+image=$(docker inspect -f '{{.Image}}' "$(compose ps -q api)")
+if [[ -n ${EVIDENCE_DIR:-} ]]; then
+  mkdir -p "$EVIDENCE_DIR"
+  docker save "$image" -o "$EVIDENCE_DIR/image.tar"
+  echo "$image" > "$EVIDENCE_DIR/image.id"
+  (cd "$EVIDENCE_DIR" && sha256sum image.tar image.id > SHA256SUMS)
+fi
+
+# Simulate a bad release in this randomly named Compose project only.
+baseline="$project-stable:local"
+candidate="$project-broken:local"
+docker tag "$image" "$baseline"
+printf 'FROM %s\nENV VERCEL_ENV=preview\n' "$baseline" | docker build -t "$candidate" - >/dev/null
+history() {
+  compose exec -T api python -c '
+import os, sys
+from pymongo import MongoClient
+table = MongoClient(os.environ["MONGODB_URI"]).get_default_database().drill_history
+if sys.argv[1] == "seed":
+    table.insert_one({"_id":"fixture", "state":"resolved"})
+assert table.find_one({"_id":"fixture"}) == {"_id":"fixture", "state":"resolved"}
+' "$1"
+}
+history seed
+switch_image() {
+  printf 'services:\n  api:\n    image: %s\n' "$1" > "$scratch/override.yml"
+  API_PORT=0
+  compose -f "$scratch/override.yml" up -d --no-deps --no-build --pull never --force-recreate api
+  API_PORT=$(compose port api 5000 | cut -d: -f2)
+  for attempt in {1..30}; do
+    if curl --max-time 2 -fs "http://127.0.0.1:$API_PORT/health/live" >/dev/null; then
+      return 0
+    fi
+    sleep 1
+  done
+  return 1
+}
+echo "rollback baseline=$image"
+begin=$(date +%s%3N)
+switch_image "$candidate"
+python scripts/probes.py down
+detected=$(date +%s%3N)
+switch_image "$baseline"
+test "$(docker inspect -f '{{.Image}}' "$(compose ps -q api)")" = "$image"
+python scripts/probes.py up
+python scripts/smoke.py read "$scratch/id"
+history verify
+finish=$(date +%s%3N)
+echo "rollback detection_ms=$((detected-begin)) recovery_ms=$((finish-detected))"

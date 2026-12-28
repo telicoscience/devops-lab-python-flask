@@ -53,4 +53,19 @@ jobs:
         with:
           persist-credentials: false
       - name: Verify standalone image and MongoDB persistence
+        env:
+          EVIDENCE_DIR: ${{ runner.temp }}/candidate
         run: bash scripts/integration.sh
+      - name: Scan tested image and generate SBOM
+        env:
+          EVIDENCE_DIR: ${{ runner.temp }}/candidate
+        run: bash scripts/scan.sh
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: scan-evidence
+          path: |
+            ${{ runner.temp }}/candidate/sbom.cdx.json
+            ${{ runner.temp }}/candidate/summary.json
+            ${{ runner.temp }}/candidate/SHA256SUMS
+          retention-days: 7
