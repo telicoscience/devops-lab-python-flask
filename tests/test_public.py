@@ -94,3 +94,25 @@ def test_outage():
     c = create_app(Offline).test_client()
     assert c.get(API).status_code == 503 and c.get(API).json["unavailable"]
     assert b"Could not load" in c.get("/status").data
+
+
+@pytest.mark.parametrize("expected,observed,good,percent,coverage", [
+    (7, 7, 3, "42.9%", "100.0%"), (10, 4, 4, "100.0%", "40.0%")])
+def test_dashboard(client, expected, observed, good, percent, coverage):
+    from datetime import datetime, timedelta, timezone
+
+    db = get_db()
+    start = datetime.now(timezone.utc) - timedelta(
+        minutes=expected, seconds=-30)
+    db.monitors.insert_one(dict(id="web", public=True, state="active",
+                                name="Example", interval=60, timeout=5,
+                                created=start))
+    for i in range(observed):
+        stamp = start + timedelta(minutes=i)
+        db.checks.insert_one(dict(monitor_id="web", scheduled_at=stamp,
+                                  observed_at=stamp, ok=i < good,
+                                  duration_ms=80))
+    html = client.get("/status").get_data(as_text=True)
+    assert percent in html and coverage in html
+    assert "View checks as a table" in html
+    assert ("Incomplete history" in html) == (observed < expected)

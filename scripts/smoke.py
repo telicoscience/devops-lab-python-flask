@@ -4,7 +4,33 @@ import os
 import re
 import sys
 from urllib.error import HTTPError
-from urllib.request import Request, urlopen
+from secrets import randbelow
+from urllib.request import HTTPRedirectHandler, ProxyHandler, Request
+from urllib.request import build_opener
+
+
+class NoRedirect(HTTPRedirectHandler):
+    def redirect_request(self, *args):
+        return None
+
+
+def synthetic_number():
+    digits = [randbelow(10) for _ in range(9)]
+    if len(set(digits)) == 1:
+        digits[0] = (digits[0] + 1) % 10
+    for size in (9, 10):
+        total = sum(n * (size + 1 - i) for i, n in enumerate(digits))
+        digits.append((total * 10 % 11) % 10)
+    s = "".join(map(str, digits))
+    return f"{s[:3]}.{s[3:6]}.{s[6:9]}-{s[9:]}"
+
+
+if (not re.fullmatch("pulseops-ci-[0-9a-f]{16}",
+                     os.getenv("PULSEOPS_DISPOSABLE", ""))
+        or any(k.startswith("MONGODB_") for k in os.environ)):
+    sys.exit("Disposable Compose only")
+
+opener = build_opener(ProxyHandler({}), NoRedirect())
 
 base = "http://127.0.0.1:" + str(int(os.environ["API_PORT"]))
 token = os.environ["LAB_API_TOKEN"]
@@ -16,7 +42,7 @@ def check(path, expected, data=None, **headers):
         request.data = json.dumps(data).encode()
         request.add_header("Content-Type", "application/json")
     try:
-        response = urlopen(request, timeout=8)
+        response = opener.open(request, timeout=8)
     except HTTPError as error:
         response = error
     with response:
@@ -33,7 +59,7 @@ check("/users", 401)
 if sys.argv[1] == "write":
     record = dict(first_name="Synthetic", last_name="Fixture",
                   email="lab@example.test", birth_date="2000-02-29",
-                  cpf="123.456.789-09")
+                  cpf=synthetic_number())
     created = check("/user", 201, record, **auth)
     if not re.fullmatch("[0-9a-f]{32}", created["id"]):
         sys.exit("Invalid public ID")

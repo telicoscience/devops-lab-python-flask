@@ -1,45 +1,18 @@
-<!doctype html>
-<html lang="en"><meta charset="utf-8">
-<meta name="viewport" content="width=device-width,initial-scale=1">
-<title>Operator console · PulseOps</title>
-<style>
-*{box-sizing:border-box}body{margin:0;color:#15354a;background:#eef4f6;font:1rem/1.55 system-ui,sans-serif}
-.skip{position:absolute;left:-9999px;background:#112e43;color:white;padding:.6rem 1rem}.skip:focus{left:1rem;top:1rem;z-index:10}
-header{background:#112e43;color:white}nav,main{max-width:64rem;padding:1rem;margin:auto}
-nav{display:flex;flex-wrap:wrap;align-items:center;gap:1.2rem}nav form{margin-left:auto}
-a{color:#00615a}nav a{color:#aff7e9}
-a:focus,button:focus,input:focus,select:focus,summary:focus,[tabindex="-1"]:focus{outline:3px solid #da7500;outline-offset:3px}
-section,article{border:1px solid #cbdadd;background:white;padding:clamp(.9rem,3vw,1.6rem);margin:1.2rem 0;border-radius:1rem;overflow-wrap:anywhere}
-h1,h2,h3{line-height:1.2;margin-top:0}
-.grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(12rem,1fr));gap:.9rem}
-label{display:block;font-weight:600;margin-bottom:.25rem}
-input[type="text"],input[type="number"],select{width:100%;padding:.5rem .65rem;border:1px solid #72949a;border-radius:.35rem;font:inherit}
-input[aria-invalid="true"],select[aria-invalid="true"]{border-color:#b24421;background:#fff9f6}
-.check{display:flex;align-items:center;gap:.5rem;margin-top:.5rem;font-weight:600}
-.check input{width:auto}
-.field-error{color:#9a3215;font-size:.9rem;margin:.25rem 0 0}
-.alert{padding:.75rem 1rem;border-left:4px solid #b24421;background:#fff3e7;color:#702e16}
-.status{padding:.75rem 1rem;border-left:4px solid #087a73;background:#eaf7f5;color:#0e4742}
-.actions{display:flex;flex-wrap:wrap;gap:.6rem;margin-top:1rem}
-button{padding:.55rem 1rem;border:0;border-radius:.35rem;background:#087a73;color:white;font:inherit;font-weight:600;cursor:pointer}
-button.secondary{background:#2d5168}button.danger{background:#a53c1b}button.nav-btn{background:#254962}
-.meta{display:flex;flex-wrap:wrap;gap:1rem;padding:.7rem;background:#f3f8f9;border-radius:.5rem;margin:.8rem 0}
-.badge{display:inline-block;padding:.15rem .55rem;border-radius:999px;font-size:.85rem;font-weight:700;background:#dcecef;color:#112e43}
-.badge.paused{background:#fff0d9;color:#7c4700}.badge.archived{background:#e5e8eb;color:#414d57}
-</style>
-<a class="skip" href="#main-content">Skip to main content</a>
-<header><nav aria-label="Operator navigation"><strong>PulseOps Console</strong>
-<a href="/status">Public status</a>
-{% if demo_enabled %}<a href="/demo">Demo replay</a>{% endif %}
-<form method="post" action="/admin/logout"><input type="hidden" name="csrf_token" value="{{ csrf }}"><button class="nav-btn" type="submit">Sign out</button></form>
-</nav></header>
-<main id="main-content">
+{% extends "base.html" %}
+{% block title %}Operator console{% endblock %}
+{% block account %}<form method="post" action="/admin/logout"><input type="hidden" name="csrf_token" value="{{ csrf }}"><button class="nav-btn" type="submit">Sign out</button></form>{% endblock %}
+{% block content %}
+<p class="kicker">Team workspace · restricted</p>
 <h1>Operator console</h1>
-{% if notice %}<p id="console-status" class="status" role="status" tabindex="-1">{{ notice }}</p>{% endif %}
+<p>Manage checks for approved services. Public visitors only see published aliases and summaries.</p>
+<div class="actions"><a href="#create-heading">Add monitor</a><a href="#monitors-heading">Configured monitors</a></div>
+{% if notice %}<p id="console-status" class="status" role="status" tabindex="-1" autofocus>{{ notice }}</p>{% endif %}
 {% if alert %}<p id="console-alert" class="alert" role="alert" tabindex="-1"{% if focus_id == 'console-alert' %} autofocus{% endif %}>{{ alert }}</p>{% endif %}
 
 <section aria-labelledby="create-heading">
 <h2 id="create-heading">Add monitor</h2>
+<p>Choose a reviewed target key, such as flask or storage. Give it a safe name like Flask API. The interval is the time between checks (30–3,600 seconds). Timeout is the maximum wait per check (1–10 seconds).</p>
+{% if not targets %}<p class="note">No approved targets. Ask the maintainer to configure the API keys and worker catalog before creating a monitor.</p>{% endif %}
 <form method="post" action="/admin/monitors" novalidate>
 <input type="hidden" name="csrf_token" value="{{ csrf }}">
 <div class="grid">
@@ -61,13 +34,14 @@ button.secondary{background:#2d5168}button.danger{background:#a53c1b}button.nav-
 <input id="create-timeout" name="timeout" type="number" min="1" max="10" value="{{ create_form.timeout }}"{% if 'timeout' in create_errors %} aria-invalid="true" aria-describedby="create-timeout-err"{% endif %}{% if focus_id == 'create-timeout' %} autofocus{% endif %}>
 {% if 'timeout' in create_errors %}<p id="create-timeout-err" class="field-error">{{ create_errors.timeout }}</p>{% endif %}</div>
 </div>
-<label class="check" for="create-public"><input id="create-public" name="public" type="checkbox"{% if create_form.public %} checked{% endif %}> Publish on /status (alias reviewed)</label>
-<div class="actions"><button type="submit">Create monitor</button></div>
+<label class="check" for="create-public"><input id="create-public" name="public" type="checkbox"{% if create_form.public %} checked{% endif %}> Publish this name on /status after reviewing it for private information</label>
+<output class="preview"></output>
+<div class="actions"><button type="submit"{% if not targets %} disabled{% endif %}>Create monitor</button></div>
 </form></section>
 
 <section aria-labelledby="monitors-heading">
 <h2 id="monitors-heading">Configured monitors ({{ monitors|length }})</h2>
-{% if not monitors %}<p>No monitors configured yet.</p>{% endif %}
+{% if not monitors %}<p>No monitors configured yet. {% if targets %}<a href="#create-name">Create the first private monitor</a>{% else %}Configure a target before adding one.{% endif %}</p>{% endif %}
 {% macro pct(value) %}{{ '%.1f%%'|format(value*100) if value is not none else 'No data' }}{% endmacro %}
 {% for m in monitors %}
 {% set is_err = (edit_id == m.id) %}
@@ -76,6 +50,8 @@ button.secondary{background:#2d5168}button.danger{background:#a53c1b}button.nav-
 <article aria-labelledby="mon-{{ m.id }}">
 <h3 id="mon-{{ m.id }}">{{ m.name }} <span class="badge {{ m.state }}">{{ m.state }}</span></h3>
 <div class="meta">
+<span>Every {{ m.interval }} s · {{ m.timeout }} s timeout</span>
+<span>Last check: {{ m.last_check.strftime('%Y-%m-%d %H:%M:%S UTC') if m.last_check else 'No data' }}</span>
 <span><strong>Target:</strong> {{ m.target }}</span>
 <span><strong>Health:</strong> {{ m.health }} ({{ m.freshness }})</span>
 <span><strong>Availability (24h):</strong> {{ pct(m.availability) }}</span>
@@ -84,7 +60,11 @@ button.secondary{background:#2d5168}button.danger{background:#a53c1b}button.nav-
 <span><strong>Visibility:</strong> {{ 'Public' if m.public else 'Private' }}</span>
 </div>
 
+<p><a href="/api/v1/monitors/{{ m.id }}/checks">Check history (JSON)</a> · <a href="/api/v1/monitors/{{ m.id }}/incidents">Incidents (JSON)</a></p>
 {% if m.state != 'archived' %}
+{% if m.state == 'paused' %}<p>Checks are suspended. Resume starts a new sequence and requires a fresh sample.</p>
+{% elif m.freshness != 'fresh' %}<p class="note">{{ 'Waiting for the first check of this run.' if m.freshness == 'no_data' else 'Data is stale.' }} Check the worker heartbeat and catalog mapping. Refresh after the next interval.</p>{% endif %}
+<details{% if is_err %} open{% endif %}><summary>Edit {{ m.name }}</summary>
 <form method="post" action="/admin/monitors/{{ m.id }}/edit" novalidate>
 <input type="hidden" name="csrf_token" value="{{ csrf }}">
 <input type="hidden" name="version" value="{{ m.version }}">
@@ -108,8 +88,10 @@ button.secondary{background:#2d5168}button.danger{background:#a53c1b}button.nav-
 {% if 'timeout' in ee %}<p id="edit-{{ m.id }}-timeout-err" class="field-error">{{ ee.timeout }}</p>{% endif %}</div>
 </div>
 <label class="check" for="edit-{{ m.id }}-public"><input id="edit-{{ m.id }}-public" name="public" type="checkbox"{% if ef.public %} checked{% endif %}> Public on /status</label>
+<output class="preview"></output>
 <div class="actions"><button type="submit">Save changes</button></div>
-</form>
+</form></details>
+<p>Pausing suspends checks and keeps open incidents and history.</p>
 
 <div class="actions">
 {% if m.state == 'active' %}
@@ -127,12 +109,15 @@ button.secondary{background:#2d5168}button.danger{background:#a53c1b}button.nav-
 <button class="secondary" type="submit">Resume {{ m.name }}</button>
 </form>
 {% endif %}
+<details><summary>Archive {{ m.name }}</summary>
+<p>Archive permanently stops checks and removes this service from public status. History stays readable. This cannot be undone.</p>
 <form method="post" action="/admin/monitors/{{ m.id }}/action">
 <input type="hidden" name="csrf_token" value="{{ csrf }}">
 <input type="hidden" name="version" value="{{ m.version }}">
 <input type="hidden" name="action" value="archive">
-<button class="danger" type="submit">Archive {{ m.name }}</button>
-</form>
+<button class="danger" type="submit">Confirm archive</button>
+<a href="/admin#mon-{{ m.id }}">Cancel</a>
+</form></details>
 </div>
 {% else %}
 <p>Archived monitors are read-only. Historical checks and incidents remain stored.</p>
@@ -140,4 +125,28 @@ button.secondary{background:#2d5168}button.danger{background:#a53c1b}button.nav-
 </article>
 {% endfor %}
 </section>
-</main></html>
+{% endblock %}
+{% block scripts %}
+<script nonce="{{ g.console_nonce }}">
+for (const form of document.forms) {
+  const preview = form.querySelector('.preview');
+  if (preview) {
+    const update = () => {
+      preview.textContent = form.elements.public.checked
+        ? 'Public alias: ' + form.elements.namedItem('name').value.trim()
+        : 'Private · not listed on public status';
+    };
+    form.addEventListener('input', update);
+    update();
+  }
+  form.addEventListener('submit', event => {
+    if (form.hasAttribute('aria-busy')) return event.preventDefault();
+    form.setAttribute('aria-busy', 'true');
+    form.querySelector('button').textContent = 'Saving…';
+  });
+}
+window.addEventListener('pageshow', event => {
+  if (event.persisted) location.reload();
+});
+</script>
+{% endblock %}

@@ -1,0 +1,26 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>{% block title %}Service monitoring{% endblock %} · PulseOps</title>
+<style>{% include "theme.html" %}</style>
+</head>
+<body>
+<a class="skip" href="#main-content">Skip to main content</a>
+<header><nav aria-label="Main">
+<a class="brand" href="/" aria-label="PulseOps home"><svg width="32" height="32" viewBox="0 0 32 32" aria-hidden="true"><rect width="32" height="32" rx="9" fill="#64e7c4"/><path d="M4 17h6l3-9 5 16 3-9h7" fill="none" stroke="#102f43" stroke-width="2.5"/></svg>PulseOps</a>
+{% set demo_on = not config.get('DISABLE_DEMO') %}
+{% set admin_on = config.get('OPERATOR_HASH') and not config.get('DISABLE_CONSOLE') %}
+{% for path, label in [('/', 'Home'),('/status','Live status'),('/demo','Synthetic demo'),('/admin','Operator console')] %}
+{% if (path != '/admin' or admin_on) and (path != '/demo' or demo_on) %}
+<a href="{{ path }}"{% if request.path == path or (path == '/admin' and request.path.startswith('/admin/')) %} aria-current="page"{% endif %}>{{ label }}</a>
+{% endif %}
+{% endfor %}
+{% block account %}{% endblock %}
+</nav></header>
+<main id="main-content" tabindex="-1">{% block content %}{% endblock %}</main>
+<footer>PulseOps <span>HTTP service monitoring</span> <a href="#main-content">Back to top ↑</a></footer>
+{% block scripts %}{% endblock %}
+</body>
+</html>

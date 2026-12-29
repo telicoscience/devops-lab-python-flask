@@ -2,7 +2,10 @@
 
 from datetime import datetime, timedelta, timezone
 
+from secrets import token_urlsafe
+
 from flask import (
+    g,
     Blueprint,
     current_app,
     redirect,
@@ -36,10 +39,18 @@ NOTICES = {
 }
 
 
+@bp.before_request
+def script_nonce():
+    g.console_nonce = token_urlsafe(24)
+
+
 def headers(response):
     response.headers["Cache-Control"] = "no-store"
     response.headers["Content-Security-Policy"] = (
-        "default-src 'none'; style-src 'unsafe-inline'; frame-ancestors 'none'"
+        "default-src 'none'; style-src 'unsafe-inline'; "
+        "frame-ancestors 'none'; "
+        f"script-src 'nonce-{g.console_nonce}'; form-action 'self'; "
+        "base-uri 'none'"
     )
     return response
 
@@ -154,6 +165,7 @@ def _rows(db):
                 public=doc["public"],
                 state=doc["state"],
                 version=doc["version"],
+                last_check=state.get("observed"),
                 health=health,
                 freshness=freshness,
                 availability=stats["availability"],

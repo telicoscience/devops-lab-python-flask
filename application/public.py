@@ -41,7 +41,7 @@ def snapshot(db, doc, end):
                 "monitor_id": mid,
                 "$or": [{"resolved": None}, {"resolved": {"$gte": start}}],
             },
-            {"detected": 1, "resolved": 1},
+            {"detected": 1, "resolved": 1, "first_failure": 1},
         )
         .sort("detected", -1)
         .limit(10)
@@ -60,7 +60,11 @@ def snapshot(db, doc, end):
         p95_ms=data["p95_ms"],
         samples=samples[::-1],
         incidents=[
-            dict(detected=utc(i["detected"]), resolved=utc(i["resolved"]))
+            dict(detected=utc(i["detected"]), resolved=utc(i["resolved"]),
+                 first_failure=utc(i.get("first_failure")),
+                 elapsed_s=int(((i["resolved"] or end) -
+                                i["first_failure"]).total_seconds())
+                 if i.get("first_failure") else None)
             for i in timeline
         ],
     )

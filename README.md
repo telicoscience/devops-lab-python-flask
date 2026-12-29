@@ -4,6 +4,10 @@ PulseOps helps small teams tell a service outage from a gap in monitoring. It ch
 
 **[Try the synthetic incident](https://rest-api-flask-psi.vercel.app/demo)** · [Live status](https://rest-api-flask-psi.vercel.app/status) · [Public JSON](https://rest-api-flask-psi.vercel.app/api/v1/public/status)
 
+The original Flask record API is the reference service. Its process can respond while MongoDB is unavailable. Compare the two signals in the [isolated Flask lab](docs/ux/reference.md). The record API stays protected. The operator console manages monitors, and public status includes only published summaries.
+
+[Before and after screenshots](docs/ux/README.md) · [Sprint 5.5 results](docs/reports/sprint-5-5.md)
+
 ## Follow one incident in seven checks
 
 Open the demo without signing in. Press **Play** or use **Next step** to inspect each check. **Pause** freezes the replay and **Reset** returns to the beginning.
