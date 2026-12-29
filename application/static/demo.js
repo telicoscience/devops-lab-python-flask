@@ -44,6 +44,31 @@
       return;
     }
     index = pos;
+    const lesson = [
+      'Ready when you are. No checks run against a real service.',
+      'A successful response gives us a starting point.',
+      'First timeout. Record the failure time but wait for confirmation.',
+      'Two timeouts. The service is suspect. A brief disruption may still clear.',
+      'Third consecutive failure. Open one incident now. Detection is later than the first failure.',
+      'Another timeout extends the existing incident without a second opening.',
+      'One successful check. The incident stays open until recovery is confirmed.',
+      'Two successes confirm recovery.'
+    ];
+    let explanation = lesson[index];
+    if (index === total) {
+      explanation += ' ' + frame.successes + '/' + frame.observed +
+        ' succeeded (' + pct(frame.availability) + '). All ' + frame.observed +
+        '/' + frame.expected + ' were observed (' + pct(frame.coverage) +
+        ' coverage). Successful p95: ' + frame.p95_ms + ' ms. ' +
+        frame.incidents[0].duration_s + ' s from first failure to recovery. ' +
+        frame.notifications.length + ' simulated notifications.';
+    }
+    document.getElementById('lesson').textContent = explanation;
+    document.querySelectorAll('#steps span').forEach((step, i) => {
+      const point = frame.samples[i];
+      step.className = !point ? '' : point.ms === null ? 'bad' : 'ok';
+      step.textContent = (i + 1) + (!point ? '' : point.ms === null ? ' ×' : ' ✓');
+    });
     statusEl.textContent = "Step " + frame.step + " of " + total + " · " + frame.label;
     healthEl.textContent = frame.health.charAt(0).toUpperCase() + frame.health.slice(1);
     healthEl.className = "health health-" + frame.health;
@@ -114,9 +139,13 @@
     }
 
     var playing = timer !== null;
+    const focused = document.activeElement;
     playBtn.disabled = playing || index >= total;
     pauseBtn.disabled = !playing;
     stepBtn.disabled = playing || index >= total;
+    if (focused && focused.disabled) {
+      (playing ? pauseBtn : index >= total ? resetBtn : playBtn).focus();
+    }
   }
 
   function stop() {
