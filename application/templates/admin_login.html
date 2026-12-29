@@ -1,25 +1,14 @@
-<!doctype html>
-<html lang="en"><meta charset="utf-8">
-<meta name="viewport" content="width=device-width,initial-scale=1">
-<title>Operator login · PulseOps</title>
-<style>
-*{box-sizing:border-box}body{margin:0;color:#15354a;background:#eef4f6;font:1rem/1.55 system-ui,sans-serif}
-header{background:#112e43;color:white}nav,main{max-width:34rem;padding:1rem;margin:auto}
-nav{display:flex;flex-wrap:wrap;gap:1.2rem}a{color:#00615a}nav a{color:#aff7e9}
-a:focus,input:focus,button:focus{outline:3px solid #da7500;outline-offset:3px}
-.card{border:1px solid #cbdadd;background:white;padding:1.5rem;border-radius:1rem;margin-top:2rem}
-label{display:block;font-weight:600;margin-bottom:.35rem}
-input{width:100%;padding:.6rem .75rem;border:1px solid #72949a;border-radius:.4rem;font:inherit}
-input[aria-invalid="true"]{border-color:#b24421}
-button{margin-top:1rem;padding:.65rem 1.2rem;border:0;border-radius:.4rem;background:#087a73;color:white;font:inherit;font-weight:600;cursor:pointer}
-.alert{padding:.75rem 1rem;border-left:4px solid #b24421;background:#fff3e7;color:#702e16;margin-bottom:1rem}
-</style>
-<header><nav aria-label="Primary navigation"><strong>PulseOps</strong><a href="/status">Status</a>{% if demo_enabled %}<a href="/demo">Demo replay</a>{% endif %}</nav></header>
-<main id="main-content"><section class="card"><h1>Operator sign in</h1>
+{% extends "base.html" %}
+{% block title %}Operator login{% endblock %}
+
+{% block content %}
+<section class="card"><h1>Operator sign in</h1>
 <p>Sign in with the configured team operator password to manage monitors.</p>
 {% if error %}<p id="login-alert" class="alert" role="alert" tabindex="-1"{% if focus_id == 'login-alert' %} autofocus{% endif %}>{{ error }}</p>{% endif %}
 <form method="post" action="/admin/login" novalidate>
 <label for="password">Operator password</label>
 <input id="password" name="password" type="password" autocomplete="current-password" required{% if error %} aria-invalid="true" aria-describedby="login-alert"{% endif %}{% if focus_id == 'password' %} autofocus{% endif %}>
 <button type="submit">Sign in</button>
-</form></section></main></html>
+</form></section>
+{% endblock %}
+

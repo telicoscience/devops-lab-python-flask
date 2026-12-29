@@ -1,39 +1,7 @@
-<!doctype html>
-<html lang="en"><meta charset="utf-8">
-<meta name="viewport" content="width=device-width,initial-scale=1">
-<title>Operator console · PulseOps</title>
-<style>
-*{box-sizing:border-box}body{margin:0;color:#15354a;background:#eef4f6;font:1rem/1.55 system-ui,sans-serif}
-.skip{position:absolute;left:-9999px;background:#112e43;color:white;padding:.6rem 1rem}.skip:focus{left:1rem;top:1rem;z-index:10}
-header{background:#112e43;color:white}nav,main{max-width:64rem;padding:1rem;margin:auto}
-nav{display:flex;flex-wrap:wrap;align-items:center;gap:1.2rem}nav form{margin-left:auto}
-a{color:#00615a}nav a{color:#aff7e9}
-a:focus,button:focus,input:focus,select:focus,summary:focus,[tabindex="-1"]:focus{outline:3px solid #da7500;outline-offset:3px}
-section,article{border:1px solid #cbdadd;background:white;padding:clamp(.9rem,3vw,1.6rem);margin:1.2rem 0;border-radius:1rem;overflow-wrap:anywhere}
-h1,h2,h3{line-height:1.2;margin-top:0}
-.grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(12rem,1fr));gap:.9rem}
-label{display:block;font-weight:600;margin-bottom:.25rem}
-input[type="text"],input[type="number"],select{width:100%;padding:.5rem .65rem;border:1px solid #72949a;border-radius:.35rem;font:inherit}
-input[aria-invalid="true"],select[aria-invalid="true"]{border-color:#b24421;background:#fff9f6}
-.check{display:flex;align-items:center;gap:.5rem;margin-top:.5rem;font-weight:600}
-.check input{width:auto}
-.field-error{color:#9a3215;font-size:.9rem;margin:.25rem 0 0}
-.alert{padding:.75rem 1rem;border-left:4px solid #b24421;background:#fff3e7;color:#702e16}
-.status{padding:.75rem 1rem;border-left:4px solid #087a73;background:#eaf7f5;color:#0e4742}
-.actions{display:flex;flex-wrap:wrap;gap:.6rem;margin-top:1rem}
-button{padding:.55rem 1rem;border:0;border-radius:.35rem;background:#087a73;color:white;font:inherit;font-weight:600;cursor:pointer}
-button.secondary{background:#2d5168}button.danger{background:#a53c1b}button.nav-btn{background:#254962}
-.meta{display:flex;flex-wrap:wrap;gap:1rem;padding:.7rem;background:#f3f8f9;border-radius:.5rem;margin:.8rem 0}
-.badge{display:inline-block;padding:.15rem .55rem;border-radius:999px;font-size:.85rem;font-weight:700;background:#dcecef;color:#112e43}
-.badge.paused{background:#fff0d9;color:#7c4700}.badge.archived{background:#e5e8eb;color:#414d57}
-</style>
-<a class="skip" href="#main-content">Skip to main content</a>
-<header><nav aria-label="Operator navigation"><strong>PulseOps Console</strong>
-<a href="/status">Public status</a>
-{% if demo_enabled %}<a href="/demo">Demo replay</a>{% endif %}
-<form method="post" action="/admin/logout"><input type="hidden" name="csrf_token" value="{{ csrf }}"><button class="nav-btn" type="submit">Sign out</button></form>
-</nav></header>
-<main id="main-content">
+{% extends "base.html" %}
+{% block title %}Operator console{% endblock %}
+{% block account %}<form method="post" action="/admin/logout"><input type="hidden" name="csrf_token" value="{{ csrf }}"><button class="nav-btn" type="submit">Sign out</button></form>{% endblock %}
+{% block content %}
 <h1>Operator console</h1>
 {% if notice %}<p id="console-status" class="status" role="status" tabindex="-1">{{ notice }}</p>{% endif %}
 {% if alert %}<p id="console-alert" class="alert" role="alert" tabindex="-1"{% if focus_id == 'console-alert' %} autofocus{% endif %}>{{ alert }}</p>{% endif %}
@@ -140,4 +108,5 @@ button.secondary{background:#2d5168}button.danger{background:#a53c1b}button.nav-
 </article>
 {% endfor %}
 </section>
-</main></html>
+{% endblock %}
+

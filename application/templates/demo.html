@@ -1,33 +1,7 @@
-<!doctype html>
-<html lang="en"><meta charset="utf-8">
-<meta name="viewport" content="width=device-width,initial-scale=1">
-<title>Synthetic incident replay · PulseOps</title>
-<style>
-*{box-sizing:border-box}body{margin:0;color:#15354a;background:#eef4f6;font:1rem/1.55 system-ui,sans-serif}
-.skip{position:absolute;left:-9999px;background:#112e43;color:white;padding:.6rem 1rem}.skip:focus{left:1rem;top:1rem;z-index:10}
-header{background:#112e43;color:white}nav,main{max-width:62rem;padding:1rem;margin:auto}
-nav{display:flex;flex-wrap:wrap;gap:1.2rem}a{color:#00615a}nav a{color:#aff7e9}
-a:focus,button:focus,summary:focus{outline:3px solid #da7500;outline-offset:3px}
-section,article{border:1px solid #cbdadd;background:white;padding:clamp(.9rem,3vw,1.8rem);margin:1.2rem 0;border-radius:1rem;overflow-wrap:anywhere}
-h1,h2,h3{line-height:1.2;margin-top:0}
-.banner{padding:.85rem 1rem;border-left:4px solid #087a73;background:#eaf7f5;color:#0e4742;font-weight:600}
-.controls{display:flex;flex-wrap:wrap;gap:.65rem;margin:1rem 0}
-button{padding:.6rem 1.1rem;border:0;border-radius:.4rem;background:#087a73;color:white;font:inherit;font-weight:600;cursor:pointer}
-button.secondary{background:#2d5168}button:disabled{opacity:.5;cursor:not-allowed}
-dl{display:flex;flex-wrap:wrap;gap:.6rem}dl div{background:#eff7f7;padding:.9rem;flex:1 1 11rem;border-radius:.5rem}
-dd{margin:0;font-weight:650;font-size:1.2rem}
-.health{display:inline-block;padding:.2rem .65rem;border-radius:999px;font-weight:700;background:#dcecef;color:#112e43}
-.health-down{background:#fde4dc;color:#8e2a0c}.health-suspect{background:#fff0d9;color:#7c4700}
-.health-recovering{background:#e2f3f0;color:#0b5a54}.health-healthy{background:#d7f3e3;color:#0e5734}
-.chart{display:flex;align-items:end;height:7rem;gap:2%;border-bottom:1px solid #72949a;margin:.8rem 0}
-.bar{background:#087a73;flex:1;max-width:3.6rem;min-height:4px}.bar.failed{background:#b24421;min-height:16px}
-table{width:100%;text-align:left;border-collapse:collapse;font-variant-numeric:tabular-nums}
-td,th{padding:.5rem .25rem;border-bottom:1px solid #ccd9de}summary{cursor:pointer;color:#005f59;font-weight:700}
-ul{padding-left:1.2rem}
-</style>
-<a class="skip" href="#main-content">Skip to main content</a>
-<header><nav aria-label="Demo navigation"><strong>PulseOps</strong><a href="/status">Service status</a><a href="/demo">Replay demo</a></nav></header>
-<main id="main-content">
+{% extends "base.html" %}
+{% block title %}Synthetic incident replay{% endblock %}
+
+{% block content %}
 <h1>Synthetic incident replay</h1>
 <p class="banner" role="note">Synthetic demo · Client-only replay · No credentials required. No live probes, database writes or outbound notifications occur.</p>
 
@@ -70,7 +44,8 @@ ul{padding-left:1.2rem}
 </article>
 
 <noscript><p class="banner">Enable JavaScript to step through the client-only replay. Reference trace: 1 success, 4 failures, 2 successes (1 incident opened at check 4 and resolved at check 7, 3/7 availability, 7/7 coverage).</p></noscript>
-</main>
+{% endblock %}
+{% block scripts %}
 <script id="demo-fixture" type="application/json">{{ fixture|tojson }}</script>
 <script src="/static/demo.js" defer></script>
-</html>
+{% endblock %}
