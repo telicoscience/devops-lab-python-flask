@@ -28,7 +28,56 @@ No credentials are needed for these two probes. Neither proves that the separate
 | [Process health](https://rest-api-flask-psi.vercel.app/health/live) | Flask handled the request. The check works independently of MongoDB. |
 | [Database readiness](https://rest-api-flask-psi.vercel.app/health/ready) | MongoDB answered a ping. Verifying write access and persistence requires a separate test. |
 
-[Eight-sprint roadmap](docs/roadmap.md) · [Architecture decisions](docs/adr/0001-pulseops.md) · [Local demo](#local-demo) · [Baseline](docs/baseline.md) · [Engineering log](docs_build-log.md) · [Issue tracker](https://github.com/telicoscience/devops-lab-python-flask/issues/1)
+[Eight-sprint roadmap](docs/roadmap.md) · [Architecture decisions](docs/adr/0001-pulseops.md) · [Run locally](#run-the-demo-locally) · [Tests](#run-the-tests) · [Baseline](docs/baseline.md) · [Engineering log](docs_build-log.md) · [Issue tracker](https://github.com/telicoscience/devops-lab-python-flask/issues/1)
+
+## Run the demo locally
+
+Use Git, Python 3.12 and a POSIX shell. Start in a clean directory without production environment variables. The replay needs only the [runtime dependencies](requirements.txt). You can leave Docker, MongoDB and all operator settings off.
+
+```bash
+git clone https://github.com/telicoscience/devops-lab-python-flask.git
+cd devops-lab-python-flask
+python3.12 -m venv ../pulseops-env
+. ../pulseops-env/bin/activate
+python -m pip install -r requirements.txt
+python -m pip check
+python -m flask --app wsgi run --host 127.0.0.1 --port 5000
+```
+
+Open [the local replay](http://127.0.0.1:5000/demo). You should see **Synthetic demo** and playback controls. Press **Next step** for the first successful check. If port 5000 is busy, use `--port 5050` and change the URL to match. Stop Flask with **Ctrl+C** before using Compose on the same port.
+
+In a second terminal, check what works without a database:
+
+```bash
+curl -i http://127.0.0.1:5000/health/live
+curl -i http://127.0.0.1:5000/health/ready
+```
+
+Expect **200** for liveness. With MongoDB unconfigured, readiness and live status return **503**. The synthetic replay works independently.
+
+### Choose a larger lab
+
+Use Docker Compose v2 for these optional paths. Follow the linked setup before starting each profile. Generate local credentials once, keep them private and retain them with the database volume.
+
+| Guide | What starts | How to stop |
+| --- | --- | --- |
+| [Local stack](docs/local-stack.md) | Gunicorn API and MongoDB on an internal network | `docker compose down` keeps the named volume |
+| [Collection](docs/collection.md) | The same stack plus separate collector processes with the collect profile. Configure approved targets first. | `docker compose --profile collect down` |
+| [Observability](docs/observability.md) | With both profiles, the stack includes workers, Prometheus and Grafana on loopback | `docker compose --profile collect --profile observability down` |
+
+## Run the tests
+
+From the repository root with the virtual environment above active, install [development dependencies](requirements-dev.txt). Make is required for the lint and test target. Unit tests use synthetic fixtures and mongomock. The [container integration test](docs/local-stack.md#automated-integration-and-reset) uses disposable MongoDB.
+
+```bash
+python -m pip install -r requirements-dev.txt
+python -m pip check
+make test
+python -m pytest -q tests --reverse
+python -m pytest -q tests/test_application.py::TestApplication::test_get_user
+```
+
+[make test](makefile) runs Flake8 and the normal suite. The reversed run helps catch dependencies on test order. The last command checks that the legacy lookup works alone.
 
 ## Operator API and console
 
@@ -138,27 +187,6 @@ curl -i -H "Authorization: Bearer $LAB_API_TOKEN" "$BASE_URL/users"
 Expected: `HTTP 200` with a JSON array when MongoDB Atlas is reachable, or `HTTP 503` (`{"message": "Database unavailable."}`) if the database is unreachable or paused, while `GET /` continues returning `200`.
 
 > Never submit real CPF numbers or personal data to the hosted demo. Use synthetic fixtures in the local test suite below for write tests.
-
-## Local demo
-
-Use Python 3.12. The example creates an environment outside the checkout to avoid reusing the legacy tracked virtual environment. CI also installs the runtime alone before adding development tools.
-
-```bash
-python3.12 -m venv ../pulseops-test-env
-. ../pulseops-test-env/bin/activate
-python -m pip install -r requirements-dev.txt
-python -m pip check
-make test
-python -m pytest -q tests
-python -m pytest -q tests --reverse
-python -m pytest -q tests/test_application.py::TestApplication::test_get_user
-```
-
-[Runtime pins](requirements.txt) use Flask 3, Werkzeug 3 and MongoEngine directly. The older Flask-MongoEngine extension relied on obsolete JSON encoder hooks. Responses expose only an opaque record ID. [Developer pins](requirements-dev.txt) add pytest, lint, YAML parsing and mongomock. Only the test configuration imports mongomock.
-
-### Verification
-
-Run the normal and reversed suites, then run the isolated lookup above. The tests check owner isolation, invalid credentials, validation and failure recovery. [Compose instructions](docs/local-stack.md) cover the real database test. See [CI policy](docs/release-policy.md) for release gates.
 
 ## Vercel entry point
 
