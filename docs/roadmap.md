@@ -70,6 +70,12 @@ Use the working MVP to measure API, database and collector behavior separately.
 
 **Acceptance** — Stop a local worker, then simulate a database failure separately. Use sanitized logs and dashboards to distinguish both cases from target downtime. Document workload, request rate, error ratio and p95.
 
+## Sprint 5.5 · Connect the workload and the interface
+
+This additional review covers 43 tasks in [tracker #1](https://github.com/telicoscience/devops-lab-python-flask/issues/1). Start with shared navigation #46 and the reference service #48. Explain the original Flask API on Home #47, then distinguish observed evidence #49 from replay #51. Guide operators through publication #50, consolidate failure states #52 and verify both journeys #53.
+
+[PR #54](https://github.com/telicoscience/devops-lab-python-flask/pull/54) · [Issue links, commits and decision](reports/sprint-5-5.md) · [Screenshots](ux/README.md)
+
 ## Sprint 6 · Prepare infrastructure as code
 
 Compare external scheduling with ECS. Document expected cost and ownership before selecting a deployment topology.
