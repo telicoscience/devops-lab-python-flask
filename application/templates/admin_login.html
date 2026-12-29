@@ -3,7 +3,7 @@
 
 {% block content %}
 <section class="card"><h1>Operator sign in</h1>
-<p>Sign in with the configured team operator password to manage monitors.</p>
+<p>Sign in with the configured team operator password to manage monitors. This session is separate from the original records API.</p>
 {% if error %}<p id="login-alert" class="alert" role="alert" tabindex="-1"{% if focus_id == 'login-alert' %} autofocus{% endif %}>{{ error }}</p>{% endif %}
 <form method="post" action="/admin/login" novalidate>
 <label for="password">Operator password</label>
@@ -11,4 +11,3 @@
 <button type="submit">Sign in</button>
 </form></section>
 {% endblock %}
-
