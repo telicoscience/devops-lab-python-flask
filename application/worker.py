@@ -3,6 +3,7 @@
 import argparse
 import os
 import signal
+import socket
 from concurrent.futures import ThreadPoolExecutor
 from datetime import datetime, timedelta, timezone
 from threading import Event
@@ -13,6 +14,7 @@ from pymongo.errors import PyMongoError
 
 from .monitors import migrate
 from .incidents import reconcile
+from .metrics import record_heartbeat, record_probe
 from .notifications import dispatch_pending, http_sender
 from .probes import catalog, probe
 
@@ -86,6 +88,9 @@ def finish(db, doc, scheduled, result, stamp):
         return_document=ReturnDocument.AFTER,
     )
     if saved:
+        if result:
+            reason, _, ms = result
+            record_probe(db, reason, ms)
         flush(db, saved)
     return bool(saved)
 
@@ -106,7 +111,7 @@ def collect(db, mid, entries, run=probe, now=clock):
 
 
 def tick(db, entries, run=probe, now=clock, notify=None,
-         dispatch_enabled=True):
+         dispatch_enabled=True, worker_id=None):
     with ThreadPoolExecutor(max_workers=4) as pool:
         jobs = [
             pool.submit(collect, db, row["id"], entries, run, now)
@@ -122,6 +127,8 @@ def tick(db, entries, run=probe, now=clock, notify=None,
         ]
         for job in jobs:
             job.result()
+    wid = worker_id or os.getenv("PULSEOPS_WORKER_ID") or socket.gethostname()
+    record_heartbeat(db, wid, now())
     if notify and dispatch_enabled:
         try:
             dispatch_pending(db, notify, now=now)

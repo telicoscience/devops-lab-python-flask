@@ -9,7 +9,7 @@ from pymongo.errors import PyMongoError
 
 from .app import CreateUser, LookupUser, Users, OlaMundo
 from .db import create_connections
-from . import admin, demo, public
+from . import admin, demo, metrics, public
 from .monitors import register
 from .telemetry import setup
 
@@ -109,4 +109,5 @@ def create_app(config):
     admin.register(app)
     public.register(app, ping_database)
     demo.register(app)
+    metrics.register(app, ping_database)
     return app

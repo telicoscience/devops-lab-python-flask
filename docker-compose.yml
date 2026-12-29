@@ -26,6 +26,8 @@ services:
     environment:
       PULSEOPS_OPERATOR_HASH: ${PULSEOPS_OPERATOR_HASH:-}
       PULSEOPS_TARGET_KEYS: ${PULSEOPS_TARGET_KEYS:-}
+      PULSEOPS_METRICS_TOKEN: ${PULSEOPS_METRICS_TOKEN:-}
+      PULSEOPS_METRICS_DIR: /tmp/pulseops-metrics
       PULSEOPS_DISABLE_CONSOLE: ${PULSEOPS_DISABLE_CONSOLE:-}
       PULSEOPS_DISABLE_DEMO: ${PULSEOPS_DISABLE_DEMO:-}
       PULSEOPS_REQUIRE_RECORDS: "1"
@@ -50,8 +52,36 @@ services:
       PULSEOPS_CATALOG: "${PULSEOPS_CATALOG:-}"
       PULSEOPS_NOTIFY_URL: "${PULSEOPS_NOTIFY_URL:-}"
       PULSEOPS_NOTIFY_DISABLED: "${PULSEOPS_NOTIFY_DISABLED:-}"
+      PULSEOPS_WORKER_ID: "${PULSEOPS_WORKER_ID:-}"
     depends_on:
       mongodb:
         condition: service_healthy
+  prometheus:
+    profiles: ["observability"]
+    image: prom/prometheus:v3.2.1
+    volumes:
+      - ./observability/prometheus.yml:/etc/prometheus/prometheus.yml:ro
+      - ./observability/alerts.yml:/etc/prometheus/alerts.yml:ro
+      - ./secrets/metrics.token:/etc/prometheus/metrics.token:ro
+    ports:
+      - "127.0.0.1:${PROMETHEUS_PORT:-9090}:9090"
+    depends_on:
+      api:
+        condition: service_healthy
+  grafana:
+    profiles: ["observability"]
+    image: grafana/grafana-oss:11.5.2
+    environment:
+      GF_SECURITY_ADMIN_USER: admin
+      GF_SECURITY_ADMIN_PASSWORD__FILE: /etc/grafana/admin.password
+      GF_USERS_ALLOW_SIGN_UP: "false"
+    volumes:
+      - ./observability/grafana/provisioning:/etc/grafana/provisioning:ro
+      - ./observability/grafana/dashboards:/var/lib/grafana/dashboards:ro
+      - ./secrets/grafana.password:/etc/grafana/admin.password:ro
+    ports:
+      - "127.0.0.1:${GRAFANA_PORT:-3000}:3000"
+    depends_on:
+      - prometheus
 volumes:
   data:

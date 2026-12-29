@@ -3,10 +3,11 @@ set -euo pipefail
 umask 077
 scratch=$(mktemp -d)
 project="pulseops-ci-$(openssl rand -hex 8)"
-export MONGO_ROOT_PASSWORD APP_DB_PASSWORD LAB_API_TOKEN API_PORT
+export MONGO_ROOT_PASSWORD APP_DB_PASSWORD LAB_API_TOKEN PULSEOPS_METRICS_TOKEN API_PORT
 MONGO_ROOT_PASSWORD=$(openssl rand -hex 32)
 APP_DB_PASSWORD=$(openssl rand -hex 32)
 LAB_API_TOKEN=$(openssl rand -hex 32)
+PULSEOPS_METRICS_TOKEN=$(openssl rand -hex 32)
 API_PORT=0
 compose() { docker compose --env-file /dev/null -p "$project" -f docker-compose.yml "$@"; }
 cleanup() {
@@ -44,12 +45,16 @@ curl -fsS "http://127.0.0.1:$API_PORT/status" | grep -q 'No public services yet'
 curl -fsS "http://127.0.0.1:$API_PORT/api/v1/public/status" | python -c 'import json,sys; assert json.load(sys.stdin)["services"] == []'
 curl -fsS "http://127.0.0.1:$API_PORT/demo" | grep -q 'Synthetic demo'
 curl -fsS "http://127.0.0.1:$API_PORT/static/demo.js" | grep -q 'demo-fixture'
+test "$(curl -s -o /dev/null -w '%{http_code}' "http://127.0.0.1:$API_PORT/metrics")" = 401
+curl -fsS -H "Authorization: Bearer $PULSEOPS_METRICS_TOKEN" "http://127.0.0.1:$API_PORT/metrics" | grep -q 'pulseops_database_ready 1'
+curl -fsS -H "Authorization: Bearer $PULSEOPS_METRICS_TOKEN" "http://127.0.0.1:$API_PORT/metrics" | grep -q 'pulseops_api_processes 2'
 python scripts/smoke.py write "$scratch/id"
 compose exec -T api python -c 'from wsgi import app; from application.monitors import migrate; from application.db import create_connections; from mongoengine.connection import get_db; create_connections(app.config); db=get_db(); migrate(db); migrate(db)'
 started=$(docker inspect -f "{{.State.StartedAt}}" "$container")
 python scripts/probes.py up
 compose stop mongodb
 python scripts/probes.py down
+curl -fsS -H "Authorization: Bearer $PULSEOPS_METRICS_TOKEN" "http://127.0.0.1:$API_PORT/metrics" | grep -q 'pulseops_database_ready 0'
 compose start mongodb
 python scripts/probes.py up
 test "$started" = "$(docker inspect -f "{{.State.StartedAt}}" "$container")"
