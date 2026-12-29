@@ -1,8 +1,27 @@
 # PulseOps · HTTP service monitoring
 
-**Which service failed, when did it recover, and was the monitor collecting data the whole time?** PulseOps is a project to answer those questions for small teams. It builds on the Python DevOps Lab in this repository.
+PulseOps helps small teams tell a service outage from a gap in monitoring. It checks approved HTTPS targets, tracks incidents and reports how much of the scheduled time was actually observed.
 
-**Available today** — The Flask API runs on Vercel. Open either public check without a token.
+**[Try the synthetic incident](https://rest-api-flask-psi.vercel.app/demo)** · [Live status](https://rest-api-flask-psi.vercel.app/status) · [Public JSON](https://rest-api-flask-psi.vercel.app/api/v1/public/status)
+
+### Follow one incident in seven checks
+
+Open the demo without signing in. Press **Play** or use **Next step** to inspect each check. **Pause** freezes the replay and **Reset** returns to the beginning.
+
+| Check | What the simulated checkout does | What to look for |
+| --- | --- | --- |
+| 1 | Responds successfully | A healthy baseline |
+| 2–3 | Times out twice | Suspected failure, no incident yet |
+| 4–5 | Times out twice more | Check 4 opens one incident on the third consecutive failure. Check 5 keeps it open. |
+| 6–7 | Responds twice | Check 6 starts recovery. Check 7 resolves the incident. |
+
+**Why 42.9% availability and 100% coverage?** Only 3 of 7 checks succeeded, but all 7 scheduled windows produced an observation. A timeout counts as an observation. The simulated p95 is **164 ms** across the three successful responses. The incident lasts 300 seconds from first failure to confirmed recovery.
+
+Flask prepares the [synthetic sequence](application/demo.py) with the [incident rules](application/incidents.py). Playback runs in the browser without probes, database writes or real alerts. The live dashboard reads published monitors separately. An empty list means no services are visible and gives no evidence of uptime.
+
+### Check the hosted API
+
+No credentials are needed for these two probes. Neither proves that the separate collector is running.
 
 | Check | What a successful response tells you |
 | --- | --- |
@@ -21,21 +40,17 @@ An opt-in API and server-rendered operator console (`/admin`) support authentica
 
 [Live service status](https://rest-api-flask-psi.vercel.app/status) · [Public JSON](https://rest-api-flask-psi.vercel.app/api/v1/public/status)
 
-Both routes returned HTTP 200 on Vercel after PR #38. No services were public at verification time. An empty list confirms the view is reachable and provides no uptime evidence. The Vercel web process does not run the scheduler.
+The Vercel web process serves requests. A separate worker or external scheduler must own continuous collection.
 
-After [starting the local stack](docs/local-stack.md), open [Service status](http://127.0.0.1:5000/status) or the [public JSON projection](http://127.0.0.1:5000/api/v1/public/status). These links use the default local port. An empty catalog shows no services. A database outage returns 503. The dashboard never starts a probe.
+After [starting the local stack](docs/local-stack.md), open [Service status](http://127.0.0.1:5000/status) or the [public JSON projection](http://127.0.0.1:5000/api/v1/public/status). These links use the default local port. Only public, active or paused monitors appear. A missing worker catalog entry can leave a visible monitor without new samples. A database outage returns 503. The dashboard never starts a probe.
 
 The last 24 hours include up to 24 recent latency samples and ten recent or open incidents per published monitor. Expand the table with Tab and Enter. Check the UTC timestamp and coverage before interpreting availability. A paused service can still have an open incident. A stale observation describes the past.
 
 Browsers requesting HTML at / receive navigation. JSON, wildcard and unspecified Accept retain the original greeting. Responses vary by Accept and prevent caching. Remove public visibility to withdraw a service. Roll back the web revision to remove both routes.
 
-## Synthetic incident replay
-
-After starting the local stack, open `/demo` to replay the reference synthetic incident (1 success, 4 failures, 2 successes) with Play, Pause, Next step and Reset controls. The replay is client-only, uses the exact domain transition rules in memory, enforces `connect-src 'none'` and `form-action 'none'`, and triggers no probes, database writes or alerts. Set `PULSEOPS_DISABLE_DEMO=1` to remove the route and links while keeping `/status`.
-
 ## Monitoring workflow
 
-An operator selects an approved service. A separate worker checks it on a schedule and records each observation. The public status page shows latency, availability, collection coverage and incident history. A synthetic replay will let visitors explore an outage without changing a live service.
+An operator selects an approved service. A separate worker checks it on a schedule and records each observation. The public status page shows latency, availability, collection coverage and incident history.
 
 For example, if a worker misses five checks, the dashboard should show a gap. If the worker runs and observes three consecutive failures, it should open an incident. That distinction keeps missing data from looking like a service outage.
 
@@ -50,7 +65,7 @@ flowchart TD
     H[Synthetic fixture] --> I[Browser replay]
 ```
 
-The Sprint 4 MVP scope (read-only status, operator console, deduplicated notifications and client-only synthetic replay) is verified locally in the test suite. Hosted `/demo` publication awaits merge and deployment. The routes below describe the legacy lab API.
+See [the automated journeys](tests/test_journeys.py) for the visitor, operator and notification flows. Set `PULSEOPS_DISABLE_DEMO=1` to hide the replay while retaining `/status`.
 
 ## Current Python DevOps Lab
 
