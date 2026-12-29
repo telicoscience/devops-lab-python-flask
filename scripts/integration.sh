@@ -3,6 +3,7 @@ set -euo pipefail
 umask 077
 scratch=$(mktemp -d)
 project="pulseops-ci-$(openssl rand -hex 8)"
+export PULSEOPS_DISPOSABLE="$project"
 export MONGO_ROOT_PASSWORD APP_DB_PASSWORD LAB_API_TOKEN PULSEOPS_METRICS_TOKEN API_PORT
 MONGO_ROOT_PASSWORD=$(openssl rand -hex 32)
 APP_DB_PASSWORD=$(openssl rand -hex 32)
