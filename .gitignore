@@ -11,3 +11,11 @@ __pycache__/
 *.key
 secrets/
 .coverage
+
+# Ephemeral Terraform scratch data. Keep dependency locks tracked.
+.terraform/
+*.tfstate*
+*.tfvars
+*.tfvars.json
+*.tfplan
+crash*.log
