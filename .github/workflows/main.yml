@@ -1,4 +1,4 @@
-name: Deploy to ECS (Fargate)
+name: Portfolio verification (AWS disabled)
 on:
   workflow_dispatch:
 
@@ -60,12 +60,12 @@ jobs:
 
   deploy:
     needs: verify
-    if: github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/main'
+    # Archived example. No dispatch or input may enable AWS.
+    if: false && github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/main'
     runs-on: ubuntu-latest
     environment: Production
     permissions:
       contents: read
-      id-token: write
     env:
       AWS_REGION: ${{ secrets.AWS_REGION }}
       ECR_REPOSITORY: ${{ secrets.ECR_REPOSITORY }}

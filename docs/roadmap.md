@@ -78,7 +78,7 @@ This additional review covers 43 tasks in [tracker #1](https://github.com/telico
 
 ## Sprint 6 · Prepare infrastructure as code
 
-Compare external scheduling with ECS. Document expected cost and ownership before selecting a deployment topology.
+Keep Vercel and Atlas. Run the [offline Terraform lab](operations/portfolio.md) and review the [zero-AWS decision](adr/0003-portfolio.md). Future release exercises should stay local.
 
 **S6.01–S6.05** · 5 tasks
 

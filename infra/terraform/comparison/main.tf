@@ -16,3 +16,13 @@ module "workload" {
 output "workload" {
   value = module.workload.contract
 }
+
+module "scenario" {
+  source         = "../modules/scenario"
+  hours          = 720
+  retention_days = 7
+}
+
+output "hypothetical" {
+  value = module.scenario.design
+}
