@@ -79,8 +79,9 @@ def test_workflow_boundaries():
     assert set(jobs) == {"verify", "deploy"}
     assert jobs["deploy"]["needs"] == "verify"
     assert jobs["deploy"]["environment"] == "Production"
-    assert jobs["deploy"]["permissions"]["id-token"] == "write"
-    assert release.count("id-token") == 1
+    assert jobs["deploy"]["if"].startswith("false && ")
+    assert jobs["deploy"]["permissions"] == {"contents": "read"}
+    assert "id-token" not in release
     assert "secrets." not in str(jobs["verify"])
     assert "python scripts/release_gate.py" in str(jobs["verify"])
     for job in jobs.values():

@@ -145,18 +145,12 @@ Browsers requesting HTML at / receive navigation. JSON, wildcard and unspecified
 
 [Vercel](vercel.json) loads the Flask application in [wsgi.py](wsgi.py) independently of GitHub Actions. Preview mode disables database access. Keep credentials out of previews. A successful web response does not establish worker freshness or an AWS deployment.
 
-```mermaid
-flowchart TD
-    A[Manual dispatch on main] --> B[Build and integration tests]
-    B --> C[Trivy and review gate]
-    C --> D[Verify archived image]
-    D --> E[OIDC and ECR push]
-    E --> F[ECS by digest]
-```
+### Terraform portfolio lab · zero AWS resources
 
-This diagram follows the checked-in configuration. A successful live AWS deployment has yet to be verified.
+The hosted site stays on Vercel with Atlas. The [offline Terraform exercise](docs/operations/portfolio.md) compares a local reference workload with a hypothetical ECS design. Run `bash scripts/check-portfolio.sh` with Terraform 1.10.5. No cloud credentials or deployment required.
 
-- **Release trigger** — The workflow [`.github/workflows/main.yml`](.github/workflows/main.yml) runs only via manual `workflow_dispatch` and does not trigger AWS deployment on pushes to `main`. The verification job runs the [local test target](makefile) and checks eligibility before the deployment job. See the [release policy](docs/release-policy.md). [Separate CI and deployment](https://github.com/telicoscience/devops-lab-python-flask/issues/2).
+The [manual workflow](.github/workflows/main.yml) retains verification. Its AWS deployment job is disabled and has no OIDC permission. See the [decision](docs/adr/0003-portfolio.md) and [release policy](docs/release-policy.md).
+
 - **Recovery** — Review the [web rollback exercise](docs/reports/web-rollback.md) performed on disposable infrastructure.
 - **Local safety** — [Generate private Compose credentials](docs/local-stack.md) before starting the stack. Keep MongoDB inside its Docker network.
 

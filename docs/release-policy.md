@@ -7,7 +7,7 @@
 | Pull request to main, including forks | Read-only Python job if GitHub allows the run | None in CI |
 | Push to main, including docs | Same tests | No automatic ECS publication |
 | Manual dispatch on another ref | Both release jobs skipped by the checked-in workflow | None |
-| Manual dispatch on main | Python checks followed by a GitHub metadata check | Only the dependent Production job can request OIDC |
+| Manual dispatch on main | Python checks followed by a GitHub metadata check | None. Deployment is disabled and OIDC permission is absent |
 
 ## Eligibility
 
@@ -42,9 +42,11 @@ The read-only job exports the image that ran the persistence tests by its Docker
 
 Scanner errors, missing reports and identity mismatches fail CI. Fixable HIGH and CRITICAL findings are reported in PR checks and block manual release. Findings without a published fix require review against the SBOM. No exceptions are active. Any policy exception requires a reviewed change identifying owner, advisory, mitigations and expiry date. No release override flag is provided.
 
-The manual workflow serializes production requests. Only after verification succeeds can the deployment job load the same archive, check its SHA-256 and confirm the image ID. It tags the verified image for transport and renders the registry digest into ECS. A wrong container name or port blocks rollout. Rehearse offline with `python -m pytest -q tests/test_delivery.py`. No AWS login is required for these tests.
+The archived deployment example is disabled by a constant false condition. It illustrates archive verification, tagging and rendering the registry digest into ECS. A wrong container name or port blocks rollout. Rehearse offline with `python -m pytest -q tests/test_delivery.py`. No AWS login is required for these tests.
 
-## Access boundaries for an authorized ECS environment
+## Historical ECS design only
+
+The [portfolio decision](adr/0003-portfolio.md) supersedes the following assumptions. Leave cloud roles, credentials and resources unconfigured.
 
 - Keep Production restricted to main and require approval. Scope AWS_ROLE_TO_ASSUME to this repository's Production subject and the AWS STS audience. Allow ECR login, upload to the selected repository, ECS task registration, describe/update on the chosen service and pass-role for only the two task roles. Do not grant the CI test job cloud credentials.
 - Set AWS_REGION, ECR_REPOSITORY, ECS_CLUSTER, ECS_SERVICE and CONTAINER_NAME (web) in the protected environment. Set EXECUTION_ROLE_ARN and TASK_ROLE_ARN to distinct roles. MONGO_SECRET_ARN and TOKEN_SECRET_ARN point to the two regional Secrets Manager entries. Do not store secret values in the task definition.
