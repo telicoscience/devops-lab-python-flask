@@ -1,9 +1,36 @@
 {% extends "base.html" %}
-{% block title %}PulseOps{% endblock %}
-
 {% block content %}
-<h1>PulseOps</h1><p>See how often services respond and when the collector last checked them.</p>
-<p><a href="/status">View service status</a>{% if demo_enabled %} · <a href="/demo">Synthetic incident replay</a>{% endif %}{% if admin_enabled %} · <a href="/admin">Operator console</a>{% endif %}</p>
-<p><a href="/health/live">Flask liveness</a> · <a href="/health/ready">Database readiness</a></p>
+<div class="hero">
+<div>
+<p class="kicker">HTTP monitoring for small teams</p>
+<h1>Did the service fail, or did the checks stop?</h1>
+<p class="lead">PulseOps tracks outages and recovery, and shows when the collector missed a check. See what happened before deciding how to respond.</p>
+<div class="actions">
+{% if demo_on %}<a class="btn" href="/demo">Try the synthetic demo →</a>{% endif %}
+<a href="/status" class="btn {{ 'secondary' if demo_on else '' }}">View live status</a>
+</div>
+</div>
+<figure class="trace">
+<figcaption>Example incident <span>SIMULATED</span></figcaption>
+<svg viewBox="0 0 340 159" aria-hidden="true">
+<g stroke="#416071"><path d="M14 46H326 M14 112H326"/><path d="M170 15V140" stroke-dasharray="3 4"/></g>
+<path d="M20 46H70V112H270V46H320" fill="none" stroke="#71e6c3" stroke-width="4"/>
+{% for i in range(7) %}<circle cx="{{ 20+50*i }}" cy="{{ 112 if 0<i<5 else 46 }}" r="6" fill="{{ '#ffb473' if 0<i<5 else '#71e6c3' }}" stroke="#102f43" stroke-width="2"/>
+<text x="{{ 20+50*i }}" y="151" text-anchor="middle" font-size="12" fill="#d9ebf4">{{ i+1 }}</text>{% endfor %}
+<g fill="#fff" font-size="12"><text x="12" y="26">OK</text><text x="170" y="92" text-anchor="middle">Incident opens</text><text x="326" y="26" text-anchor="end">Recovered</text></g>
+</svg>
+<p>Seven checks, four timeouts. The third consecutive failure opens an incident. Two successes confirm recovery.</p>
+</figure>
+</div>
+<div class="steps">
+<section><p class="kicker">01 / Configure</p><h2>Choose a service</h2><p>An operator selects an approved HTTPS target and sets the check interval.</p></section>
+<section><p class="kicker">02 / Observe</p><h2>Measure coverage</h2><p>A separate worker records responses in MongoDB. Missed checks leave gaps in the evidence.</p></section>
+<section><p class="kicker">03 / Respond</p><h2>Follow recovery</h2><p>Read the incident timeline and compare successful responses with scheduled checks.</p></section>
+</div>
+<section>
+<p class="kicker">Inside the lab</p><h2>From Flask API to monitored service</h2>
+<p>The original Flask lab stored protected records. Today it is the first <a href="https://github.com/telicoscience/devops-lab-python-flask/blob/main/docs/ux/reference.md">reference workload</a>. Monitors, observations and incidents use separate MongoDB collections. An operator session manages services, not personal records.</p>
+<p><a href="/health/live">Check Flask liveness</a> to test the web process. <a href="/health/ready">Check database readiness</a> for a MongoDB ping. Only the isolated lab tests whether a write survives a restart.</p>
+<a href="https://github.com/telicoscience/devops-lab-python-flask#run-the-demo-locally">Run locally</a> · <a href="https://github.com/telicoscience/devops-lab-python-flask#legacy-record-api">Original API contract</a>
+</section>
 {% endblock %}
-

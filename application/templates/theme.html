@@ -54,3 +54,18 @@ th,td,caption{text-align:left;border-bottom:1px solid var(--line);padding:.6rem 
 .failed{background:repeating-linear-gradient(45deg,#9b3811 0 4px,#ffba94 4px 6px)}
 @media(max-width:46rem){nav .brand{width:100%}nav a{font-size:.89rem;padding:.6rem .48rem}nav{gap:.25rem}.grid{grid-template-columns:1fr}th,td{font-size:.88rem}}
 @media(prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important;scroll-behavior:auto!important}}
+.hero,.steps{display:grid;align-items:center;gap:clamp(1rem,3vw,3rem)}
+.hero{grid-template-columns:1.15fr 1fr;margin:1rem 0 2.6rem}
+.hero h1{font-size:clamp(2.3rem,4.5vw,3.75rem);line-height:1.06;letter-spacing:-.047em;margin-bottom:1.1rem}
+.lead{font-size:1.13rem}
+.hero .actions{margin-top:1.55rem}
+.trace{margin:0;background:var(--ink);color:white;border-radius:1.25rem;padding:var(--pad);box-shadow:0 1rem 2rem #102f4314}
+.trace figcaption{font-weight:700;display:flex;justify-content:space-between;flex-wrap:wrap;gap:.5rem}
+.trace span{font-size:.78rem;letter-spacing:.1em;color:#83ebd2}
+.trace svg{margin:1.5rem 0;width:100%}
+.trace p{color:#d5e7ef;margin:0}
+.steps{grid-template-columns:repeat(3,1fr);align-items:stretch;gap:1rem}
+.steps h2{font-size:1.35rem}
+.steps section{margin:0;padding:1.35rem}
+.steps p{margin:0 0 .65rem}
+@media(max-width:50rem){.hero,.steps{grid-template-columns:1fr}.hero{margin:0 0 1rem}.steps section{padding:1rem}}
