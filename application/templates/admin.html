@@ -41,7 +41,7 @@
 
 <section aria-labelledby="monitors-heading">
 <h2 id="monitors-heading">Configured monitors ({{ monitors|length }})</h2>
-{% if not monitors %}<p>No monitors configured yet.</p>{% endif %}
+{% if not monitors %}<p>No monitors configured yet. {% if targets %}<a href="#create-name">Create the first private monitor</a>{% else %}Configure a target before adding one.{% endif %}</p>{% endif %}
 {% macro pct(value) %}{{ '%.1f%%'|format(value*100) if value is not none else 'No data' }}{% endmacro %}
 {% for m in monitors %}
 {% set is_err = (edit_id == m.id) %}

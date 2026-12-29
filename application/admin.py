@@ -47,7 +47,8 @@ def script_nonce():
 def headers(response):
     response.headers["Cache-Control"] = "no-store"
     response.headers["Content-Security-Policy"] = (
-        "default-src 'none'; style-src 'unsafe-inline'; frame-ancestors 'none'; "
+        "default-src 'none'; style-src 'unsafe-inline'; "
+        "frame-ancestors 'none'; "
         f"script-src 'nonce-{g.console_nonce}'; form-action 'self'; "
         "base-uri 'none'"
     )
